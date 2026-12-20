@@ -6,27 +6,41 @@
 <title>匿名掲示板</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:sans-serif;background:#f5f5f5;color:#111}
-main{max-width:640px;margin:0 auto;padding:16px}
-h1{font-size:20px;margin:8px 0 4px}
-p.sub{color:#666;font-size:13px;margin:0 0 16px}
-textarea{width:100%;height:88px;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px;resize:vertical}
-button.post{margin-top:8px;width:100%;height:44px;border:1px solid #111;background:#111;color:#fff;border-radius:8px;font-size:15px}
-.post-card{background:#fff;border:1px solid #ddd;border-radius:4px;padding:12px;margin-top:12px}
-.post-card .body{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.5}
-.post-card .meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px;color:#888;font-size:12px}
-.like{border:1px solid #ccc;background:#fff;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
-.like.liked{background:#111;color:#fff;border-color:#111}
-#msg{color:#c00;font-size:13px;min-height:18px}
+body{margin:0;font-family:-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;background:#fff;color:#0f1419}
+main{max-width:600px;margin:0 auto;border-left:1px solid #eff3f4;border-right:1px solid #eff3f4;min-height:100vh}
+header{position:sticky;top:0;background:rgba(255,255,255,.85);backdrop-filter:blur(8px);padding:14px 16px;border-bottom:1px solid #eff3f4}
+h1{font-size:20px;margin:0}
+p.sub{color:#536471;font-size:13px;margin:2px 0 0}
+.compose{padding:16px;border-bottom:1px solid #eff3f4;display:flex;gap:12px}
+.avatar{width:40px;height:40px;border-radius:50%;background:#cfd9de;flex:none}
+.compose-right{flex:1}
+textarea{width:100%;border:none;outline:none;font-size:17px;resize:none;padding:8px 0;font-family:inherit}
+.compose-foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #eff3f4;padding-top:10px}
+#msg{color:#f4212e;font-size:13px}
+button.post{border:none;background:#0f1419;color:#fff;border-radius:999px;padding:8px 20px;font-size:15px;font-weight:700;cursor:pointer}
+button.post:disabled{opacity:.5}
+.post-card{padding:14px 16px;border-bottom:1px solid #eff3f4;display:flex;gap:12px}
+.post-card:hover{background:#f7f9f9}
+.post-main{flex:1;min-width:0}
+.post-head{font-size:14px}
+.post-head b{font-weight:700}
+.post-head span{color:#536471}
+.body{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.45;margin-top:2px}
+.like{border:none;background:none;color:#536471;font-size:13px;cursor:pointer;padding:6px 0 0;display:flex;align-items:center;gap:6px}
+.like svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8}
+.like:hover{color:#f91880}
+.like.liked{color:#f91880}
+.like.liked svg{fill:#f91880;stroke:#f91880}
+.empty{padding:32px 16px;color:#536471;text-align:center;font-size:14px}
 </style>
 </head>
 <body>
 <main>
-<h1>匿名掲示板</h1>
-<p class="sub">日常の困りごとを匿名で書けます。ログイン不要。いいねだけできます。</p>
-<textarea id="text" maxlength="500" placeholder="困りごとを書く（500文字まで）"></textarea>
-<div id="msg"></div>
-<button class="post" id="postBtn">投稿する</button>
+<header><h1>匿名掲示板</h1><p class="sub">日常の困りごとを匿名で。ログイン不要。</p></header>
+<div class="compose"><div class="avatar"></div><div class="compose-right">
+<textarea id="text" maxlength="500" rows="2" placeholder="困りごとを書く"></textarea>
+<div class="compose-foot"><span id="msg"></span><button class="post" id="postBtn">投稿する</button></div>
+</div></div>
 <div id="list"></div>
 </main>
 <script>
@@ -39,11 +53,14 @@ async function load(){
   if(!r.ok){msg.textContent='読み込みに失敗しました';return}
   const posts=await r.json();
   const liked=likedIds();
+  const heart='<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.3 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.92) translate(1,0)"/></svg>';
   list.innerHTML=posts.map(p=>
-    '<div class="post-card"><div class="body">'+esc(p.body)+'</div>'+
-    '<div class="meta"><span>'+esc(p.created_at)+'</span>'+
-    '<button class="like'+(liked.includes(p.id)?' liked':'')+'" data-id="'+p.id+'">いいね '+p.likes+'</button></div></div>'
-  ).join('')||'<p class="sub">まだ投稿がありません。</p>';
+    '<div class="post-card"><div class="avatar"></div><div class="post-main">'+
+    '<div class="post-head"><b>匿名</b> <span>· '+esc(p.created_at)+'</span></div>'+
+    '<div class="body">'+esc(p.body)+'</div>'+
+    '<button class="like'+(liked.includes(p.id)?' liked':'')+'" data-id="'+p.id+'">'+heart+'<span>'+p.likes+'</span></button>'+
+    '</div></div>'
+  ).join('')||'<p class="empty">まだ投稿がありません。</p>';
   list.querySelectorAll('.like').forEach(b=>b.onclick=async()=>{
     const id=Number(b.dataset.id);
     const ids=likedIds();
