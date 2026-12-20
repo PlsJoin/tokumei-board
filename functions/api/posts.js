@@ -1,7 +1,7 @@
 const ADMIN_HASH='ca88c894883c96f943198401418d626381a9baa04b0a3dc359ec31419840fa42';
 const NG_WORDS=[
-  '死ね','しね','殺す','殺してやる','ころす','自殺しろ','消えろ','うざい死ね',
-  'きちがい','気違い','キチガイ','部落','穢多','えた','非人','朝鮮人','支那人','黒んぼ','ニガー',
+  '死ね','殺す','殺してやる','自殺しろ','消えろ','うざい死ね',
+  'きちがい','気違い','キチガイ','部落','穢多','朝鮮人','支那人','黒んぼ','ニガー',
   'ちんこ','まんこ','おっぱい','セックス','エッチしよう','援交','売春','風俗嬢',
   '住所晒す','個人情報晒す','晒してやる','特定してやる','爆破予告','爆弾作る','テロ起こす'
 ];
@@ -15,10 +15,21 @@ function ngCheck(text){
   for(const re of NG_PATTERNS){if(re.test(t))return true}
   const urls=t.match(/https?:\/\//gi);
   if(urls&&urls.length>=3)return true;
-  const norm=t.normalize('NFKC').toLowerCase().replace(/[\s　・.,、。!！?？\-ー_]/g,'');
+  const norm=t.normalize('NFKC').toLowerCase();
+  const isKana=c=>/[ァ-ヶ]/.test(c||'');
+  const isJa=c=>/[ぁ-んァ-ヶ一-龠]/.test(c||'');
   for(const w of NG_WORDS){
-    const nw=w.normalize('NFKC').toLowerCase().replace(/[\s　・.,、。!！?？\-ー_]/g,'');
-    if(nw&&norm.includes(nw))return true;
+    const nw=w.normalize('NFKC').toLowerCase();
+    let i=norm.indexOf(nw);
+    while(i>=0){
+      const prev=i>0?norm[i-1]:'';
+      const next=norm[i+nw.length]||'';
+      const kataWord=/^[ァ-ヶー]+$/.test(nw);
+      const insideKata=kataWord&&(isKana(prev)||isKana(next));
+      const shortInside=nw.length<=2&&/^[ぁ-んァ-ヶー]+$/.test(nw)&&(isJa(prev)||isJa(next));
+      if(!insideKata&&!shortInside)return true;
+      i=norm.indexOf(nw,i+1);
+    }
   }
   return false;
 }
