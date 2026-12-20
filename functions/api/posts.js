@@ -53,6 +53,7 @@ async function ensure(db){
   await db.prepare("create table if not exists sessions (token_hash text primary key, expires_at integer not null)").run();
   await db.prepare("create table if not exists login_fails (id integer primary key autoincrement, ip text, at integer not null)").run();
   await db.prepare("create table if not exists likes (post_id integer not null, owner text not null, primary key (post_id, owner))").run();
+  await db.prepare("create table if not exists profiles (owner text primary key, name text, avatar text, anon integer default 0)").run();
 }
 
 function safeEq(a,b){
@@ -87,28 +88,45 @@ export async function onRequestGet({request,env}){
     comments=(await env.DB.prepare('select id,post_id,parent_id,owner,name,body,avatar,anon,created_at from comments where post_id in ('+ids.map(()=>'?').join(',')+') order by id asc').bind(...ids).all()).results;
   }
   const liked=me?new Set((await env.DB.prepare('select post_id from likes where owner=?').bind(me).all()).results.map(r=>r.post_id)):new Set();
+  const owners=[...new Set([...posts.map(p=>p.owner),...comments.map(c=>c.owner)].filter(Boolean))];
+  const profiles={};
+  if(owners.length){
+    const rows=(await env.DB.prepare('select owner,name,avatar,anon from profiles where owner in ('+owners.map(()=>'?').join(',')+')').bind(...owners).all()).results;
+    for(const r of rows)profiles[r.owner]=r;
+  }
+  const disp=r=>{
+    const prof=r.owner?profiles[r.owner]:null;
+    if(prof)return {name:prof.anon?'匿名':(prof.name||r.name||'匿名'),avatar:prof.anon?'':(prof.avatar||''),anon:!!prof.anon};
+    return {name:r.anon?'匿名':(r.name||'匿名'),avatar:r.anon?'':(r.avatar||''),anon:!!r.anon};
+  };
+  let meAnon=null;
+  if(me){
+    const mine=await env.DB.prepare('select anon from profiles where owner=?').bind(me).first();
+    if(mine)meAnon=!!mine.anon;
+  }
   const build=(list,parentId)=>{
-    return list.filter(c=>(c.parent_id||null)===parentId).map(c=>({
+    return list.filter(c=>(c.parent_id||null)===parentId).map(c=>{const d=disp(c);return {
       id:c.id,
-      name:c.anon?'匿名':(c.name||'匿名'),
+      name:d.name,
       body:c.body,
-      avatar:c.anon?'':(c.avatar||''),
-      anon:!!c.anon,
+      avatar:d.avatar,
+      anon:d.anon,
       created_at:c.created_at,
       mine:!!me&&c.owner===me,
       replies:build(list,c.id)
-    }));
+    }});
   };
   const countAll=list=>list.reduce((a,c)=>a+1+countAll(c.replies||[]),0);
   const out=posts.map(p=>{
     const cs=build(comments.filter(c=>c.post_id===p.id),null);
+    const d=disp(p);
     return {
       id:p.id,
-      name:p.anon?'匿名':(p.name||'匿名'),
+      name:d.name,
       body:p.body||'',
       image:p.image||'',
-      avatar:p.anon?'':(p.avatar||''),
-      anon:!!p.anon,
+      avatar:d.avatar,
+      anon:d.anon,
       likes:p.likes||0,
       created_at:p.created_at,
       mine:!!me&&p.owner===me,
@@ -117,7 +135,7 @@ export async function onRequestGet({request,env}){
       comments:cs
     };
   });
-  return json({admin,posts:out});
+  return json({admin,me_anon:meAnon,posts:out});
 }
 
 export async function onRequestPost({request,env}){
@@ -169,15 +187,21 @@ export async function onRequestPost({request,env}){
   if(k.length<16)return json({error:'key'},400);
   const me=await hash(k);
   const anon=d.anon?1:0;
-  const name=anon?'匿名':(String(d.name||'').trim().slice(0,20)||'匿名');
-  const avatar=anon?'':String(d.avatar||'');
   const realName=String(d.name||'').trim().slice(0,20)||'匿名';
   const realAvatar=String(d.avatar||'');
-  if(!anon&&ngCheck(realName))return ngError();
+  const name=realName;
+  const avatar=realAvatar;
+  if(ngCheck(realName))return ngError();
   if(realAvatar&&(!realAvatar.startsWith('data:image/')||realAvatar.length>80000))return json({error:'avatar'},400);
   const id=Number(d.id);
   const db=env.DB;
   const recount=()=>db.prepare('update posts set likes=(select count(*) from likes where post_id=?) where id=?').bind(id,id);
+  const syncProfile=()=>db.prepare('insert into profiles (owner,name,avatar,anon) values (?,?,?,?) on conflict(owner) do update set name=excluded.name, avatar=excluded.avatar, anon=excluded.anon').bind(me,realName,realAvatar,anon).run();
+
+  if(d.action==='set_anon'){
+    await syncProfile();
+    return json({ok:true,anon:!!anon});
+  }
 
   if(d.action==='post'){
     const body=String(d.body||'').trim().slice(0,500);
@@ -185,6 +209,7 @@ export async function onRequestPost({request,env}){
     if(!body&&!image)return json({error:'empty'},400);
     if(ngCheck(body))return ngError();
     if(image&&(!image.startsWith('data:image/')||image.length>1500000))return json({error:'image'},400);
+    await syncProfile();
     await db.prepare('insert into posts (owner,name,body,image,avatar,anon,likes,created_at) values (?,?,?,?,?,?,0,?)').bind(me,name,body,image,avatar,anon,jst()).run();
     return json({ok:true});
   }
@@ -238,6 +263,7 @@ export async function onRequestPost({request,env}){
       const parent=await db.prepare('select id from comments where id=? and post_id=?').bind(parentId,id).first();
       if(!parent)return json({error:'parent'},404);
     }
+    await syncProfile();
     await db.prepare('insert into comments (post_id,parent_id,owner,name,body,avatar,anon,created_at) values (?,?,?,?,?,?,?,?)').bind(id,parentId,me,name,body,avatar,anon,jst()).run();
     return json({ok:true});
   }
@@ -252,9 +278,10 @@ export async function onRequestPost({request,env}){
 
   if(d.action==='rename'){
     if(ngCheck(realName))return ngError();
+    await syncProfile();
     await db.batch([
-      db.prepare('update posts set name=?, avatar=? where owner=? and coalesce(anon,0)=0').bind(realName,realAvatar,me),
-      db.prepare('update comments set name=?, avatar=? where owner=? and coalesce(anon,0)=0').bind(realName,realAvatar,me)
+      db.prepare('update posts set name=?, avatar=? where owner=?').bind(realName,realAvatar,me),
+      db.prepare('update comments set name=?, avatar=? where owner=?').bind(realName,realAvatar,me)
     ]);
     return json({ok:true});
   }

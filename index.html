@@ -45,7 +45,7 @@ img.av{object-fit:cover;background:var(--hover)}
 .btn:hover{filter:brightness(1.1)}
 .btn:disabled{opacity:.45;cursor:default;filter:none}
 .btn.small{padding:6px 14px;font-size:13px}
-#postBtn{padding:6px 16px;font-size:14px}
+#postBtn{padding:4px 12px;font-size:13px}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
 .btn.ghost:hover{background:var(--hover);filter:none}
 .card{display:flex;gap:14px;padding:18px 20px;border-bottom:1px solid var(--rule)}
@@ -191,7 +191,7 @@ header h1{font-size:17px;white-space:nowrap}
 <div>
 <label for="nameInput">表示名</label>
 <input id="nameInput" maxlength="20" placeholder="匿名">
-<p class="hint">変更すると、これまでの自分の投稿とコメントの名前も書き換わります。匿名モードで投稿したものは書き換わりません。</p>
+<p class="hint">変更すると、これまでの自分の投稿とコメントの名前も書き換わります。匿名モード中は全て「匿名」表示になり、オフに戻すと名前と画像が戻ります。</p>
 </div>
 <div class="sec">
 <div>
@@ -312,6 +312,14 @@ async function load(){
     if(!r.ok){toast('読み込みに失敗しました');return}
     const data=await r.json();
     if(Array.isArray(data)){S.posts=data;S.admin=false}else{S.posts=data.posts||[];S.admin=!!data.admin}
+    if(!Array.isArray(data)&&data.me_anon!=null&&!!data.me_anon!==isAnon()){
+      localStorage.setItem('anonMode',data.me_anon?'1':'0');
+      $('#anonMode').checked=!!data.me_anon;
+      paintMe();
+    }else if(!Array.isArray(data)&&data.me_anon==null&&isAnon()&&!S.anonSynced){
+      S.anonSynced=true;
+      send({action:'set_anon'}).then(()=>load());
+    }
     if(adminToken()&&!S.admin)localStorage.removeItem('adminToken');
     paintAdmin();
     render();
@@ -611,7 +619,7 @@ function shrinkAvatar(file){
     im.src=u;
   });
 }
-$('#anonMode').onchange=e=>{localStorage.setItem('anonMode',e.target.checked?'1':'0');paintMe()};
+$('#anonMode').onchange=async e=>{localStorage.setItem('anonMode',e.target.checked?'1':'0');paintMe();S.anonSynced=true;const r=await send({action:'set_anon'});if(r.ok)load();else toast('匿名モードの反映に失敗しました')};
 $('#codeShow').onclick=e=>e.target.select();
 $('#dlgSave').onclick=async()=>{
   const code=$('#codeIn').value.trim();
