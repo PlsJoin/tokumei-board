@@ -20,6 +20,12 @@ header h1{font-size:19px;margin:0;font-weight:800;letter-spacing:.02em}
 .me span.n{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:17px;user-select:none}
 .av.s{width:30px;height:30px;font-size:13px}
+img.av{object-fit:cover;background:var(--bg2)}
+.replies{margin:8px 0 0 12px;border-left:2px solid var(--line);padding-left:10px}
+.cm-toggle{border:none;background:transparent;color:var(--sub);font-size:13px;padding:4px 8px 4px 0;border-radius:999px}
+.cm-toggle:hover{color:var(--accent)}
+.dlg .av.big{width:64px;height:64px;font-size:26px}
+.profile-row{display:flex;align-items:center;gap:12px}
 .compose{display:flex;gap:12px;padding:16px;border-bottom:1px solid var(--line)}
 .compose .right{flex:1;min-width:0}
 .compose textarea{width:100%;border:none;outline:none;background:transparent;color:var(--text);font:inherit;font-size:18px;resize:none;padding:6px 0;min-height:64px}
@@ -113,6 +119,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <div class="dlg">
 <h2>プロフィール</h2>
 <div>
+<label>プロフィール画像</label>
+<div class="profile-row"><span class="av big" id="dlgAv"></span><button type="button" class="btn ghost small" id="avatarBtn">画像を選ぶ</button><button type="button" class="btn ghost small" id="avatarRm">外す</button></div>
+<input type="file" id="avatarFile" accept="image/*" hidden>
+</div>
+<div>
 <label for="nameInput">表示名</label>
 <input id="nameInput" maxlength="20" placeholder="匿名">
 <p class="hint">変更すると、これまでの自分の投稿とコメントの名前も書き換わります。</p>
@@ -135,7 +146,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <script>
 const API='/api/posts';
-const S={posts:[],open:new Set(),drafts:{},editing:null,image:'',busy:false};
+const S={posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null};
 const $=s=>document.querySelector(s);
 const list=$('#list');
 
@@ -156,21 +167,25 @@ function key(){
   return k;
 }
 function getName(){return (localStorage.getItem('name')||'').trim()||'匿名'}
+function getAvatar(){return localStorage.getItem('avatar')||''}
 
 function hue(s){let h=0;for(const c of s)h=(h*31+c.codePointAt(0))%360;return h}
-function avatar(name,small){
+function avatar(name,small,img){
+  if(img)return '<img class="av'+(small?' s':'')+'" src="'+esc(img)+'" alt="">';
   const ch=[...name][0]||'匿';
   return '<div class="av'+(small?' s':'')+'" style="background:hsl('+hue(name)+' 55% 46%)">'+esc(ch)+'</div>';
+}
+function paintAvatarEl(el,name,img){
+  if(img){el.innerHTML='<img class="av" style="width:100%;height:100%" src="'+esc(img)+'" alt="">';el.setAttribute('style','overflow:hidden;padding:0')}
+  else{el.textContent=[...name][0]||'匿';el.setAttribute('style','background:hsl('+hue(name)+' 55% 46%)')}
 }
 function paintMe(){
   const n=getName();
   const ch=[...n][0]||'匿';
   const st='background:hsl('+hue(n)+' 55% 46%)';
   $('#meName').textContent=n;
-  $('#meAv').textContent=ch;
-  $('#meAv').setAttribute('style',st);
-  $('#cAv').textContent=ch;
-  $('#cAv').setAttribute('style',st);
+  paintAvatarEl($('#meAv'),n,getAvatar());
+  paintAvatarEl($('#cAv'),n,getAvatar());
 }
 
 let toastTimer=0;
@@ -184,7 +199,7 @@ function toast(t){
 
 async function send(body){
   try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({},body,{key:key(),name:getName()}))});
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({},body,{key:key(),name:getName(),avatar:getAvatar()}))});
     return r;
   }catch(e){return {ok:false}}
 }
@@ -198,12 +213,23 @@ async function load(){
   }catch(e){toast('読み込みに失敗しました')}
 }
 
-function commentsHtml(p){
-  const items=(p.comments||[]).map(c=>
-    '<div class="cm">'+avatar(c.name,true)+'<div class="main"><div class="head"><b>'+esc(c.name)+'</b><span class="t">'+esc(c.created_at)+'</span>'+
+function countReplies(c){return (c.replies||[]).reduce((a,r)=>a+1+countReplies(r),0)}
+function commentHtml(c,postId){
+  const n=countReplies(c);
+  const open=S.openCm.has(c.id);
+  const d=S.rdrafts[c.id]||'';
+  let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><b>'+esc(c.name)+'</b><span class="t">'+esc(c.created_at)+'</span>'+
     (c.mine?'<span class="own"><button class="d" data-act="delcm" data-cid="'+c.id+'">削除</button></span>':'')+
-    '</div><div class="body">'+esc(c.body)+'</div></div></div>'
-  ).join('');
+    '</div><div class="body">'+esc(c.body)+'</div>'+
+    '<button class="cm-toggle" data-act="togglecm" data-cid="'+c.id+'">返信 '+n+'件</button>';
+  if(open){
+    h+='<div class="replies">'+(c.replies||[]).map(r=>commentHtml(r,postId)).join('')+
+      '<div class="cm-form"><input maxlength="300" placeholder="返信を書く" data-rdraft="'+c.id+'" value="'+esc(d)+'"><button class="btn small" data-act="reply" data-cid="'+c.id+'">送信</button></div></div>';
+  }
+  return h+'</div></div>';
+}
+function commentsHtml(p){
+  const items=(p.comments||[]).map(c=>commentHtml(c,p.id)).join('');
   const d=S.drafts[p.id]||'';
   return '<div class="comments">'+items+
     '<div class="cm-form"><input maxlength="300" placeholder="コメントを書く" data-draft="'+p.id+'" value="'+esc(d)+'"><button class="btn small" data-act="comment">送信</button></div></div>';
@@ -212,17 +238,17 @@ function commentsHtml(p){
 function card(p){
   const open=S.open.has(p.id);
   const editing=S.editing===p.id;
-  const n=(p.comments||[]).length;
+  const n=p.comment_count!=null?p.comment_count:(p.comments||[]).length;
   const own=p.mine&&!editing?'<span class="own"><button data-act="edit">編集</button><button class="d" data-act="del">削除</button></span>':'';
   const body=editing
     ?'<textarea class="edit-area" maxlength="500">'+esc(p.body)+'</textarea><div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div>'
     :(p.body?'<div class="body">'+esc(p.body)+'</div>':'');
-  return '<article class="card" data-id="'+p.id+'">'+avatar(p.name)+'<div class="main">'+
+  return '<article class="card" data-id="'+p.id+'">'+avatar(p.name,false,p.avatar)+'<div class="main">'+
     '<div class="head"><b>'+esc(p.name)+'</b><span class="t">'+esc(p.created_at)+'</span>'+own+'</div>'+
     body+
     (p.image?'<img class="pic" src="'+esc(p.image)+'" alt="添付画像" data-act="zoom">':'')+
     '<div class="bar">'+
-    '<button class="act c'+(open?' on':'')+'" data-act="toggle" aria-label="コメント">'+ICON.cm+'<span>'+n+'</span></button>'+
+     '<button class="act c'+(open?' on':'')+'" data-act="toggle" aria-label="コメント">'+ICON.cm+'<span>コメント '+n+'件</span></button>'+
     '<button class="act like'+(p.liked?' liked':'')+'" data-act="like" aria-label="'+(p.liked?'いいねを取り消す':'いいね')+'">'+ICON.heart+'<span>'+p.likes+'</span></button>'+
     '</div>'+
     (open?commentsHtml(p):'')+
@@ -295,6 +321,24 @@ list.addEventListener('click',async e=>{
     if(again)again.focus();
     return;
   }
+  if(act==='togglecm'){
+    const cid=Number(b.dataset.cid);
+    if(S.openCm.has(cid))S.openCm.delete(cid);else S.openCm.add(cid);
+    render();
+    if(S.openCm.has(cid)){const i=list.querySelector('[data-rdraft="'+cid+'"]');if(i)i.focus()}
+    return;
+  }
+  if(act==='reply'){
+    const cid=Number(b.dataset.cid);
+    const inp=cardEl.querySelector('[data-rdraft="'+cid+'"]');
+    const v=inp.value.trim();
+    if(!v){toast('返信を入力してください');return}
+    b.disabled=true;
+    const r=await send({action:'comment',id,parent_id:cid,body:v});
+    if(r.ok){S.rdrafts[cid]='';S.openCm.add(cid)}else toast('返信に失敗しました');
+    await load();
+    return;
+  }
   if(act==='delcm'){
     if(!confirm('このコメントを削除しますか?'))return;
     const r=await send({action:'delcomment',id:Number(b.dataset.cid)});
@@ -306,11 +350,13 @@ list.addEventListener('click',async e=>{
 list.addEventListener('input',e=>{
   const d=e.target.dataset&&e.target.dataset.draft;
   if(d)S.drafts[d]=e.target.value;
+  const rd=e.target.dataset&&e.target.dataset.rdraft;
+  if(rd)S.rdrafts[rd]=e.target.value;
 });
 list.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&!e.isComposing&&e.target.dataset&&e.target.dataset.draft){
+  if(e.key==='Enter'&&!e.isComposing&&e.target.dataset&&(e.target.dataset.draft||e.target.dataset.rdraft)){
     e.preventDefault();
-    const btn=e.target.closest('.cm-form').querySelector('[data-act="comment"]');
+    const btn=e.target.closest('.cm-form').querySelector('button');
     btn.click();
   }
 });
@@ -389,12 +435,47 @@ $('#postBtn').onclick=async()=>{
 
 const dlg=$('#dlg');
 $('#meBtn').onclick=()=>{
+  S.avatarDraft=getAvatar();
+  paintAvatarEl($('#dlgAv'),getName(),S.avatarDraft);
   $('#nameInput').value=localStorage.getItem('name')||'';
   $('#codeShow').value=key();
   $('#codeIn').value='';
   dlg.showModal();
 };
 $('#dlgClose').onclick=()=>dlg.close();
+$('#avatarBtn').onclick=()=>$('#avatarFile').click();
+$('#avatarRm').onclick=()=>{S.avatarDraft='';paintAvatarEl($('#dlgAv'),$('#nameInput').value.trim()||getName(),'');$('#avatarFile').value=''};
+$('#avatarFile').onchange=async e=>{
+  const f=e.target.files[0];
+  if(!f)return;
+  if(!f.type.startsWith('image/')){toast('画像ファイルを選んでください');return}
+  try{
+    const url=await shrinkAvatar(f);
+    if(url.length>70000){toast('画像が大きすぎます');return}
+    S.avatarDraft=url;
+    paintAvatarEl($('#dlgAv'),getName(),url);
+  }catch(err){toast('画像を読み込めませんでした')}
+};
+function shrinkAvatar(file){
+  return new Promise((res,rej)=>{
+    const u=URL.createObjectURL(file);
+    const im=new Image();
+    im.onload=()=>{
+      const size=128;
+      const c=document.createElement('canvas');
+      c.width=size;c.height=size;
+      const g=c.getContext('2d');
+      const k=Math.max(size/im.width,size/im.height);
+      const w=im.width*k,h=im.height*k;
+      g.fillStyle='#fff';g.fillRect(0,0,size,size);
+      g.drawImage(im,(size-w)/2,(size-h)/2,w,h);
+      URL.revokeObjectURL(u);
+      res(c.toDataURL('image/jpeg',.8));
+    };
+    im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};
+    im.src=u;
+  });
+}
 $('#codeShow').onclick=e=>e.target.select();
 $('#dlgSave').onclick=async()=>{
   const code=$('#codeIn').value.trim();
@@ -404,6 +485,7 @@ $('#dlgSave').onclick=async()=>{
   }
   const n=$('#nameInput').value.trim().slice(0,20);
   if(n)localStorage.setItem('name',n);else localStorage.removeItem('name');
+  if(S.avatarDraft)localStorage.setItem('avatar',S.avatarDraft);else localStorage.removeItem('avatar');
   paintMe();
   dlg.close();
   const r=await send({action:'rename'});
