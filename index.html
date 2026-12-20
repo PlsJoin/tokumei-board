@@ -157,8 +157,8 @@ header h1{font-size:17px;white-space:nowrap}
 <input id="codeShow" readonly>
 </div>
 <div>
-<label for="codeIn">別の端末のコードを使う</label>
-<input id="codeIn" placeholder="コードを貼り付け">
+<label for="codeIn">引き継ぎコードを使う</label>
+<input id="codeIn" placeholder="引き継ぎコードを貼り付け">
 </div>
 </div>
 <div class="sec" id="adminSec">
@@ -528,7 +528,7 @@ $('#codeShow').onclick=e=>e.target.select();
 $('#dlgSave').onclick=async()=>{
   const code=$('#codeIn').value.trim();
   if(code){
-    if(code.length<16){toast('コードが短すぎます');return}
+    if(code.length<16){toast('引き継ぎコードが短すぎます');return}
     localStorage.setItem('ownerKey',code);
   }
   const n=$('#nameInput').value.trim().slice(0,20);
