@@ -9,7 +9,14 @@ function jst(){
   return new Date(Date.now()+9*3600*1000).toISOString().slice(0,16).replace('T',' ');
 }
 
+async function ensure(db){
+  await db.prepare("create table if not exists posts (id integer primary key autoincrement, owner text, name text, body text, image text, likes integer default 0, created_at text)").run();
+  for(const c of ["owner text","name text","image text"]){try{await db.prepare("alter table posts add column "+c).run()}catch(e){}}
+  await db.prepare("create table if not exists comments (id integer primary key autoincrement, post_id integer not null, owner text, name text, body text, created_at text)").run();
+  await db.prepare("create table if not exists likes (post_id integer not null, owner text not null, primary key (post_id, owner))").run();
+}
 export async function onRequestGet({request,env}){
+  await ensure(env.DB);
   const k=request.headers.get('x-owner-key')||'';
   const me=k.length>=16?await hash(k):'';
   const posts=(await env.DB.prepare('select id,owner,name,body,image,likes,created_at from posts order by id desc limit 100').all()).results;
@@ -40,6 +47,7 @@ export async function onRequestGet({request,env}){
 }
 
 export async function onRequestPost({request,env}){
+  await ensure(env.DB);
   let d;
   try{d=await request.json()}catch(e){return json({error:'bad json'},400)}
   const k=String(d.key||'');
