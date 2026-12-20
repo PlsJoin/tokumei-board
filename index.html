@@ -95,6 +95,15 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg label{font-size:13px;color:var(--sub);display:block;margin-bottom:6px}
 .dlg input{width:100%;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;padding:10px 12px}
 .dlg input:focus{outline:none;border-color:var(--ai)}
+.dlg textarea{width:100%;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;line-height:1.7;padding:10px 12px;resize:vertical;min-height:72px}
+.dlg textarea:focus{outline:none;border-color:var(--ai)}
+.bio-count{font-size:12px;color:var(--sub);text-align:right;margin:4px 0 0}
+.name-btn{border:none;background:transparent;padding:0;font:inherit;font-weight:700;cursor:pointer;color:inherit;text-align:left}
+.name-btn:hover{text-decoration:underline}
+.menu-profile .who{min-width:0;flex:1}
+.me-bio{font-size:12px;color:var(--sub);white-space:pre-wrap;word-break:break-word;margin-top:2px;line-height:1.5}
+.user-bio{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.8}
+.user-bio:empty{display:none}
 .dlg .hint{font-size:12px;color:var(--sub);margin:6px 0 0}
 .dlg .sec{border-top:1px solid var(--rule);padding-top:16px;display:flex;flex-direction:column;gap:12px}
 .dlg .foot{display:flex;justify-content:flex-end;gap:8px}
@@ -169,8 +178,9 @@ header h1{font-size:17px;white-space:nowrap}
 <aside class="sidebar" id="menu" aria-hidden="true">
 <div class="side-head"><span class="t">メニュー</span><button type="button" class="side-close" id="menuClose" aria-label="メニューを閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="side-body">
-<div class="menu-profile"><span class="av" id="meAv"></span><span class="n" id="meName"></span></div>
+<div class="menu-profile"><span class="av" id="meAv"></span><div class="who"><span class="n" id="meName"></span><div class="me-bio" id="meBio" hidden></div></div></div>
 <button type="button" class="menu-item" id="profileBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>プロフィール編集</button>
+<button type="button" class="menu-item" id="codeBtn"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 4l3 3M14 7l3 3"/></svg>引き継ぎコード</button>
 <label class="anon-row"><input type="checkbox" id="anonMode" role="switch"><span class="switch" aria-hidden="true"></span><span class="txt"><span class="t">匿名モード</span><br><span class="d">オンの間は「匿名」で表示されます。</span></span></label>
 <button type="button" class="menu-item" id="menuAdminBtn"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="menuAdminLabel">管理者ログイン</span></button>
 </div>
@@ -198,7 +208,7 @@ header h1{font-size:17px;white-space:nowrap}
 
 <dialog id="dlg">
 <div class="dlg">
-<h2>プロフィール</h2>
+<h2>プロフィール編集</h2>
 <div>
 <label>プロフィール画像</label>
 <div class="profile-row"><span class="av big" id="dlgAv"></span><button type="button" class="btn ghost small" id="avatarBtn">画像を選ぶ</button><button type="button" class="btn ghost small" id="avatarRm">外す</button></div>
@@ -209,28 +219,56 @@ header h1{font-size:17px;white-space:nowrap}
 <input id="nameInput" maxlength="20" placeholder="匿名">
 <p class="hint">変更すると、これまでの自分の投稿とコメントの名前も書き換わります。匿名モード中は全て「匿名」表示になり、オフに戻すと名前と画像が戻ります。</p>
 </div>
-<div class="sec">
 <div>
-<label for="codeShow">引き継ぎコード(他人に教えない)</label>
-<input id="codeShow" readonly>
+<label for="bioInput">自己紹介文</label>
+<textarea id="bioInput" maxlength="100" rows="3" placeholder="自己紹介を書く"></textarea>
+<p class="bio-count" id="bioCount">0 / 100</p>
 </div>
+<div class="foot"><button class="btn ghost small" id="dlgClose">閉じる</button><button class="btn small" id="dlgSave">保存</button></div>
+</div>
+</dialog>
+
+<dialog id="codeDlg">
+<div class="dlg">
+<h2>引き継ぎコード</h2>
+<div>
+<label for="codeShow">あなたのコード(他人に教えない)</label>
+<input id="codeShow" readonly>
+<p class="hint">別の端末でこのコードを使うと、自分の投稿を編集・削除できるようになります。</p>
+</div>
+<div class="sec">
 <div>
 <label for="codeIn">引き継ぎコードを使う</label>
 <input id="codeIn" placeholder="引き継ぎコードを貼り付け">
 </div>
+<div class="row"><button type="button" class="btn small" id="codeUseBtn">このコードを使う</button></div>
 </div>
-<div class="sec" id="adminSec">
+<div class="foot"><button class="btn ghost small" id="codeClose">閉じる</button></div>
+</div>
+</dialog>
+
+<dialog id="adminDlg">
+<div class="dlg">
+<h2>管理者ログイン</h2>
 <div id="adminLoggedOut">
-<label for="adminPw">管理者ログイン</label>
+<div>
+<label for="adminPw">管理者パスワード</label>
 <input id="adminPw" type="password" autocomplete="current-password" placeholder="管理者パスワード">
-<div class="row"><button type="button" class="btn small" id="adminLoginBtn">管理者としてログイン</button></div>
+</div>
+<div class="foot"><button class="btn ghost small" id="adminClose1">閉じる</button><button type="button" class="btn small" id="adminLoginBtn">ログイン</button></div>
 </div>
 <div id="adminLoggedIn" hidden>
 <p class="hint"><span class="admin-badge">管理者</span> 管理者としてログイン中です。全ての投稿とコメントを削除できます。</p>
-<div class="row"><button type="button" class="btn ghost small" id="adminLogoutBtn">ログアウト</button></div>
+<div class="foot"><button class="btn ghost small" id="adminClose2">閉じる</button><button type="button" class="btn small" id="adminLogoutBtn">ログアウト</button></div>
 </div>
 </div>
-<div class="foot"><button class="btn ghost small" id="dlgClose">閉じる</button><button class="btn small" id="dlgSave">保存</button></div>
+</dialog>
+
+<dialog id="userDlg">
+<div class="dlg">
+<div class="profile-row"><span class="av big" id="userAv"></span><h2 id="userName"></h2></div>
+<div class="user-bio" id="userBio"></div>
+<div class="foot"><button class="btn ghost small" id="userClose">閉じる</button></div>
 </div>
 </dialog>
 
@@ -279,6 +317,7 @@ function key(){
 function getName(){return (localStorage.getItem('name')||'').trim()||'匿名'}
 function adminToken(){return localStorage.getItem('adminToken')||''}
 function getAvatar(){return localStorage.getItem('avatar')||''}
+function getBio(){return localStorage.getItem('bio')||''}
 function isAnon(){return localStorage.getItem('anonMode')==='1'}
 
 function hue(s){let h=0;for(const c of s)h=(h*31+c.codePointAt(0))%360;return h}
@@ -297,6 +336,8 @@ function paintMe(){
   const n=anon?'匿名':getName();
   const av=anon?'':getAvatar();
   $('#meName').textContent=n;
+  const mb=$('#meBio');
+  if(mb){const bio=anon?'':getBio();mb.textContent=bio;mb.hidden=!bio}
   paintAvatarEl($('#meAv'),n,av);
   paintAvatarEl($('#cAv'),n,av);
 }
@@ -312,7 +353,7 @@ function toast(t){
 
 async function send(body){
   try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({},body,{key:key(),name:getName(),avatar:getAvatar(),anon:isAnon(),admin_token:adminToken()}))});
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({key:key(),name:getName(),avatar:getAvatar(),bio:getBio(),anon:isAnon(),admin_token:adminToken()},body))});
     return r;
   }catch(e){return {ok:false}}
 }
@@ -328,6 +369,13 @@ async function load(){
     if(!r.ok){toast('読み込みに失敗しました');return}
     const data=await r.json();
     if(Array.isArray(data)){S.posts=data;S.admin=false}else{S.posts=data.posts||[];S.admin=!!data.admin}
+    if(!Array.isArray(data)&&data.me_profile){
+      const mp=data.me_profile;
+      if(mp.name&&mp.name!=='匿名')localStorage.setItem('name',mp.name);else localStorage.removeItem('name');
+      if(mp.avatar)localStorage.setItem('avatar',mp.avatar);else localStorage.removeItem('avatar');
+      if(mp.bio)localStorage.setItem('bio',mp.bio);else localStorage.removeItem('bio');
+      paintMe();
+    }
     if(!Array.isArray(data)&&data.me_anon!=null&&!!data.me_anon!==isAnon()){
       localStorage.setItem('anonMode',data.me_anon?'1':'0');
       $('#anonMode').checked=!!data.me_anon;
@@ -347,7 +395,7 @@ function commentHtml(c,postId){
   const n=countReplies(c);
   const open=S.openCm.has(c.id);
   const d=S.rdrafts[c.id]||'';
-  let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><b>'+esc(c.name)+'</b><span class="t">'+esc(fmtTime(c.created_at))+'</span>'+
+  let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><button type="button" class="name-btn" data-act="profile" data-cid="'+c.id+'">'+esc(c.name)+'</button><span class="t">'+esc(fmtTime(c.created_at))+'</span>'+
     ((c.mine||S.admin)?'<span class="own"><button class="d" data-act="delcm" data-cid="'+c.id+'">削除</button></span>':'')+
     '</div><div class="body">'+esc(c.body)+'</div>'+
     '<button class="cm-toggle" data-act="togglecm" data-cid="'+c.id+'">返信 '+n+'件</button>';
@@ -373,7 +421,7 @@ function card(p){
     ?'<textarea class="edit-area" maxlength="500">'+esc(p.body)+'</textarea><div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div>'
     :(p.body?'<div class="body">'+esc(p.body)+'</div>':'');
   return '<article class="card" data-id="'+p.id+'">'+avatar(p.name,false,p.avatar)+'<div class="main">'+
-    '<div class="head"><b>'+esc(p.name)+'</b><span class="t">'+esc(fmtTime(p.created_at))+'</span>'+own+'</div>'+
+    '<div class="head"><button type="button" class="name-btn" data-act="profile">'+esc(p.name)+'</button><span class="t">'+esc(fmtTime(p.created_at))+'</span>'+own+'</div>'+
     body+
     (p.image?'<img class="pic" src="'+esc(p.image)+'" alt="添付画像" data-act="zoom">':'')+
     '<div class="bar">'+
@@ -397,6 +445,20 @@ list.addEventListener('click',async e=>{
   const id=cardEl?Number(cardEl.dataset.id):0;
   const act=b.dataset.act;
   const p=findPost(id);
+  if(act==='profile'){
+    let who=p;
+    if(b.dataset.cid){
+      const findC=list=>{for(const c of list||[]){if(c.id===Number(b.dataset.cid))return c;const r=findC(c.replies);if(r)return r}return null};
+      who=findC(p?p.comments:[])||p;
+    }
+    if(who){
+      paintAvatarEl($('#userAv'),who.name,who.anon?'':who.avatar);
+      $('#userName').textContent=who.name;
+      $('#userBio').textContent=who.anon?'':(who.bio||'');
+      $('#userDlg').showModal();
+    }
+    return;
+  }
   if(act==='zoom'){
     const lb=document.createElement('div');
     lb.className='lightbox';
@@ -593,14 +655,26 @@ $('#menuBtn').onclick=openMenu;
 $('#menuClose').onclick=closeMenu;
 $('#overlay').onclick=closeMenu;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
-$('#menuAdminBtn').onclick=()=>{closeMenu();if(adminToken()&&S.admin){$('#adminLogoutBtn').click()}else{$('#profileBtn').click();setTimeout(()=>$('#adminPw').focus(),50)}};
+$('#menuAdminBtn').onclick=()=>{closeMenu();paintAdmin();$('#adminDlg').showModal();if(!(adminToken()&&S.admin))setTimeout(()=>$('#adminPw').focus(),50)};
+$('#adminClose1').onclick=()=>$('#adminDlg').close();
+$('#adminClose2').onclick=()=>$('#adminDlg').close();
+$('#userClose').onclick=()=>$('#userDlg').close();
+$('#codeBtn').onclick=()=>{closeMenu();$('#codeShow').value=key();$('#codeIn').value='';$('#codeDlg').showModal()};
+$('#codeClose').onclick=()=>$('#codeDlg').close();
+$('#codeUseBtn').onclick=async()=>{
+  const code=$('#codeIn').value.trim();
+  if(code.length<16){toast('引き継ぎコードが短すぎます');return}
+  localStorage.setItem('ownerKey',code);
+  $('#codeDlg').close();
+  toast('引き継ぎコードを使いました');
+  load();
+};
 $('#profileBtn').onclick=()=>{closeMenu();
   S.avatarDraft=getAvatar();
   paintAvatarEl($('#dlgAv'),getName(),S.avatarDraft);
   $('#nameInput').value=localStorage.getItem('name')||'';
-  $('#anonMode').checked=isAnon();
-  $('#codeShow').value=key();
-  $('#codeIn').value='';
+  $('#bioInput').value=getBio();
+  updateBioCount();
   dlg.showModal();
 };
 $('#dlgClose').onclick=()=>dlg.close();
@@ -639,20 +713,21 @@ function shrinkAvatar(file){
 }
 $('#anonMode').onchange=async e=>{localStorage.setItem('anonMode',e.target.checked?'1':'0');paintMe();S.anonSynced=true;const r=await send({action:'set_anon'});if(r.ok)load();else toast('匿名モードの反映に失敗しました')};
 $('#codeShow').onclick=e=>e.target.select();
+function updateBioCount(){$('#bioCount').textContent=$('#bioInput').value.length+' / 100'}
+$('#bioInput').addEventListener('input',updateBioCount);
 $('#dlgSave').onclick=async()=>{
-  const code=$('#codeIn').value.trim();
-  if(code){
-    if(code.length<16){toast('引き継ぎコードが短すぎます');return}
-    localStorage.setItem('ownerKey',code);
-  }
   const n=$('#nameInput').value.trim().slice(0,20);
+  const bio=$('#bioInput').value.trim().slice(0,100);
+  const btn=$('#dlgSave');btn.disabled=true;
+  const r=await send({action:'rename',name:n||'匿名',avatar:S.avatarDraft||'',bio});
+  btn.disabled=false;
+  if(!r.ok){toast(await errText(r,'保存に失敗しました'));return}
   if(n)localStorage.setItem('name',n);else localStorage.removeItem('name');
   if(S.avatarDraft)localStorage.setItem('avatar',S.avatarDraft);else localStorage.removeItem('avatar');
-  localStorage.setItem('anonMode',$('#anonMode').checked?'1':'0');
+  if(bio)localStorage.setItem('bio',bio);else localStorage.removeItem('bio');
   paintMe();
   dlg.close();
-  const r=await send({action:'rename'});
-  if(r.ok)toast('保存しました');else toast(await errText(r,'名前の反映に失敗しました'));
+  toast('保存しました');
   load();
 };
 
@@ -673,7 +748,7 @@ $('#adminLoginBtn').onclick=async()=>{
   try{
     const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_login',password:pw})});
     const data=await r.json().catch(()=>({}));
-    if(r.ok&&data.token){localStorage.setItem('adminToken',data.token);$('#adminPw').value='';S.admin=true;paintAdmin();toast('管理者としてログインしました');dlg.close();load()}
+    if(r.ok&&data.token){localStorage.setItem('adminToken',data.token);$('#adminPw').value='';S.admin=true;paintAdmin();toast('管理者としてログインしました');$('#adminDlg').close();load()}
     else if(r.status===429)toast('失敗が続いたため一時的にロックされています');
     else toast('パスワードが違います');
   }catch(e){toast('ログインに失敗しました')}
@@ -681,7 +756,7 @@ $('#adminLoginBtn').onclick=async()=>{
 };
 $('#adminLogoutBtn').onclick=async()=>{
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logout',admin_token:adminToken()})})}catch(e){}
-  localStorage.removeItem('adminToken');S.admin=false;paintAdmin();toast('ログアウトしました');load();
+  localStorage.removeItem('adminToken');S.admin=false;paintAdmin();$('#adminDlg').close();toast('ログアウトしました');load();
 };
 $('#anonMode').checked=isAnon();
 paintMe();
