@@ -13,7 +13,7 @@ body{margin:0;background:var(--desk);color:var(--ink);font-family:-apple-system,
 main{width:100%;max-width:680px;margin:0 auto;min-height:100vh;background:var(--paper);border-left:1px solid var(--rule);border-right:1px solid var(--rule)}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--ai);outline-offset:2px}
-header{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;background:var(--paper);border-bottom:1px solid var(--rule)}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;height:65px;padding:0 20px;background:var(--paper);border-bottom:1px solid var(--rule)}
 header h1{display:flex;align-items:center;gap:10px;font-size:18px;margin:0;font-weight:700}
 .me{display:flex;align-items:center;gap:8px;border:1px solid var(--rule);background:var(--panel);border-radius:8px;padding:4px 12px 4px 4px;max-width:52%}
 .me:hover{background:var(--hover)}
@@ -21,7 +21,7 @@ header h1{display:flex;align-items:center;gap:10px;font-size:18px;margin:0;font-
 .av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px;user-select:none}
 .av.s{width:30px;height:30px;font-size:13px;border-radius:50%}
 img.av{object-fit:cover;background:var(--hover)}
-.compose-box{border-bottom:1px solid var(--rule);background:var(--panel)}
+.compose-box{position:sticky;top:65px;z-index:9;border-bottom:1px solid var(--rule);background:var(--panel);max-height:calc(100dvh - 65px);overflow-y:auto}
 .compose-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:none;background:transparent;padding:12px 20px;font-size:14px;font-weight:700;text-align:left}
 .compose-head:hover{background:var(--hover)}
 .compose-head svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;flex:none}
@@ -79,6 +79,7 @@ img.av{object-fit:cover;background:var(--hover)}
 .cm-form{display:flex;gap:8px;align-items:center}
 .cm-form input{flex:1;min-width:0;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;padding:9px 12px}
 .cm-form input:focus{outline:none;border-color:var(--ai)}
+.cm-form .btn{padding:4px 12px;font-size:13px;flex:none}
 .empty{padding:56px 20px;text-align:center;color:var(--sub);font-size:14px}
 .lightbox{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:16px}
 .lightbox img{max-width:100%;max-height:100%;border-radius:4px}
@@ -110,11 +111,11 @@ label.anon-row{display:flex;align-items:center;justify-content:flex-start;gap:10
 .confirm-img{max-width:100%;border-radius:4px}
 .confirm-img[hidden]{display:none}
 .confirm-head{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
-.menu-wrap{position:relative;margin-left:auto}
+.menu-wrap{position:relative;flex:none}
 .menu-btn{width:40px;height:40px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);display:flex;align-items:center;justify-content:center}
 .menu-btn:hover{background:var(--hover)}
 .menu-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-.menu{position:absolute;top:calc(100% + 8px);right:0;width:min(300px,calc(100vw - 28px));background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:20}
+.menu{position:absolute;top:calc(100% + 8px);left:0;width:min(300px,calc(100vw - 28px));background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:20}
 .menu[hidden]{display:none}
 .menu-profile{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
 .menu-profile .n{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -127,7 +128,7 @@ input,textarea,select{font-size:16px}
 img{max-width:100%}
 @media (max-width:700px){
 main{border:none}
-header{padding:12px 14px;gap:8px}
+header{padding:0 14px;gap:10px}
 header h1{font-size:17px;white-space:nowrap}
 .compose{gap:10px;padding:4px 14px 14px}
 .compose-head{padding:12px 14px}
@@ -148,7 +149,6 @@ header h1{font-size:17px;white-space:nowrap}
 <body>
 <main>
 <header>
-<h1>匿名掲示板 <span class="admin-badge" id="adminBadge" hidden>管理者</span></h1>
 <div class="menu-wrap">
 <button class="menu-btn" id="menuBtn" aria-label="メニューを開く" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <div class="menu" id="menu" hidden>
@@ -158,6 +158,7 @@ header h1{font-size:17px;white-space:nowrap}
 <button type="button" class="menu-item" id="menuAdminBtn">管理者ログイン</button>
 </div>
 </div>
+<h1>匿名掲示板 <span class="admin-badge" id="adminBadge" hidden>管理者</span></h1>
 </header>
 
 <section class="compose-box" id="composeBox">
