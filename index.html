@@ -45,7 +45,6 @@ img.av{object-fit:cover;background:var(--hover)}
 .main{flex:1;min-width:0}
 .head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .head b{font-size:15px;font-weight:700}
-.head .no{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
 .head .t{font-size:12px;color:var(--sub)}
 .own{margin-left:auto;display:flex;gap:2px}
 .own button{border:none;background:transparent;color:var(--sub);font-size:13px;padding:2px 8px;border-radius:4px}
@@ -201,9 +200,6 @@ function fmtTime(v){
   if(!m)return String(v||'');
   const now=new Date();
   const y=+m[1],mo=+m[2],d=+m[3],hm=m[4]+':'+m[5];
-  if(y===now.getFullYear()&&mo===now.getMonth()+1&&d===now.getDate())return hm;
-  const yd=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
-  if(y===yd.getFullYear()&&mo===yd.getMonth()+1&&d===yd.getDate())return '昨日 '+hm;
   if(y===now.getFullYear())return mo+'/'+d+' '+hm;
   return y+'/'+mo+'/'+d+' '+hm;
 }
@@ -300,7 +296,7 @@ function card(p){
     ?'<textarea class="edit-area" maxlength="500">'+esc(p.body)+'</textarea><div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div>'
     :(p.body?'<div class="body">'+esc(p.body)+'</div>':'');
   return '<article class="card" data-id="'+p.id+'">'+avatar(p.name,false,p.avatar)+'<div class="main">'+
-    '<div class="head"><b>'+esc(p.name)+'</b><span class="no">No.'+p.id+'</span><span class="t">'+esc(fmtTime(p.created_at))+'</span>'+own+'</div>'+
+    '<div class="head"><b>'+esc(p.name)+'</b><span class="t">'+esc(fmtTime(p.created_at))+'</span>'+own+'</div>'+
     body+
     (p.image?'<img class="pic" src="'+esc(p.image)+'" alt="添付画像" data-act="zoom">':'')+
     '<div class="bar">'+
