@@ -190,6 +190,18 @@ const ICON={
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
+function fmtTime(v){
+  const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if(!m)return String(v||'');
+  const now=new Date();
+  const y=+m[1],mo=+m[2],d=+m[3],hm=m[4]+':'+m[5];
+  if(y===now.getFullYear()&&mo===now.getMonth()+1&&d===now.getDate())return hm;
+  const yd=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
+  if(y===yd.getFullYear()&&mo===yd.getMonth()+1&&d===yd.getDate())return '昨日 '+hm;
+  if(y===now.getFullYear())return mo+'/'+d+' '+hm;
+  return y+'/'+mo+'/'+d+' '+hm;
+}
+
 function key(){
   let k=localStorage.getItem('ownerKey');
   if(!k||k.length<16){
@@ -254,7 +266,7 @@ function commentHtml(c,postId){
   const n=countReplies(c);
   const open=S.openCm.has(c.id);
   const d=S.rdrafts[c.id]||'';
-  let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><b>'+esc(c.name)+'</b><span class="t">'+esc(c.created_at)+'</span>'+
+  let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><b>'+esc(c.name)+'</b><span class="t">'+esc(fmtTime(c.created_at))+'</span>'+
     ((c.mine||S.admin)?'<span class="own"><button class="d" data-act="delcm" data-cid="'+c.id+'">削除</button></span>':'')+
     '</div><div class="body">'+esc(c.body)+'</div>'+
     '<button class="cm-toggle" data-act="togglecm" data-cid="'+c.id+'">返信 '+n+'件</button>';
@@ -280,7 +292,7 @@ function card(p){
     ?'<textarea class="edit-area" maxlength="500">'+esc(p.body)+'</textarea><div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div>'
     :(p.body?'<div class="body">'+esc(p.body)+'</div>':'');
   return '<article class="card" data-id="'+p.id+'">'+avatar(p.name,false,p.avatar)+'<div class="main">'+
-    '<div class="head"><b>'+esc(p.name)+'</b><span class="t">'+esc(p.created_at)+'</span>'+own+'</div>'+
+    '<div class="head"><b>'+esc(p.name)+'</b><span class="t">'+esc(fmtTime(p.created_at))+'</span>'+own+'</div>'+
     body+
     (p.image?'<img class="pic" src="'+esc(p.image)+'" alt="添付画像" data-act="zoom">':'')+
     '<div class="bar">'+
