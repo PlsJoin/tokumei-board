@@ -1,1 +1,66 @@
-a
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>匿名掲示板</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:sans-serif;background:#f5f5f5;color:#111}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:8px 0 4px}
+p.sub{color:#666;font-size:13px;margin:0 0 16px}
+textarea{width:100%;height:88px;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px;resize:vertical}
+button.post{margin-top:8px;width:100%;height:44px;border:1px solid #111;background:#111;color:#fff;border-radius:8px;font-size:15px}
+.post-card{background:#fff;border:1px solid #ddd;border-radius:4px;padding:12px;margin-top:12px}
+.post-card .body{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.5}
+.post-card .meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px;color:#888;font-size:12px}
+.like{border:1px solid #ccc;background:#fff;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
+.like.liked{background:#111;color:#fff;border-color:#111}
+#msg{color:#c00;font-size:13px;min-height:18px}
+</style>
+</head>
+<body>
+<main>
+<h1>匿名掲示板</h1>
+<p class="sub">日常の困りごとを匿名で書けます。ログイン不要。いいねだけできます。</p>
+<textarea id="text" maxlength="500" placeholder="困りごとを書く（500文字まで）"></textarea>
+<div id="msg"></div>
+<button class="post" id="postBtn">投稿する</button>
+<div id="list"></div>
+</main>
+<script>
+const list=document.getElementById('list');
+const msg=document.getElementById('msg');
+function likedIds(){try{return JSON.parse(localStorage.getItem('liked')||'[]')}catch(e){return[]}}
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function load(){
+  const r=await fetch('/api/posts');
+  if(!r.ok){msg.textContent='読み込みに失敗しました';return}
+  const posts=await r.json();
+  const liked=likedIds();
+  list.innerHTML=posts.map(p=>
+    '<div class="post-card"><div class="body">'+esc(p.body)+'</div>'+
+    '<div class="meta"><span>'+esc(p.created_at)+'</span>'+
+    '<button class="like'+(liked.includes(p.id)?' liked':'')+'" data-id="'+p.id+'">いいね '+p.likes+'</button></div></div>'
+  ).join('')||'<p class="sub">まだ投稿がありません。</p>';
+  list.querySelectorAll('.like').forEach(b=>b.onclick=async()=>{
+    const id=Number(b.dataset.id);
+    const ids=likedIds();
+    if(ids.includes(id))return;
+    const r=await fetch('/api/posts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'like',id})});
+    if(r.ok){ids.push(id);localStorage.setItem('liked',JSON.stringify(ids));load()}
+  });
+}
+document.getElementById('postBtn').onclick=async()=>{
+  const text=document.getElementById('text').value.trim();
+  if(!text){msg.textContent='本文を書いてください';return}
+  msg.textContent='';
+  const r=await fetch('/api/posts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'post',body:text})});
+  if(r.ok){document.getElementById('text').value='';load()}
+  else{msg.textContent='投稿に失敗しました'}
+};
+load();
+</script>
+</body>
+</html>
