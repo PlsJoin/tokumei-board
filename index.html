@@ -21,7 +21,13 @@ header h1{display:flex;align-items:center;gap:10px;font-size:18px;margin:0;font-
 .av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px;user-select:none}
 .av.s{width:30px;height:30px;font-size:13px;border-radius:50%}
 img.av{object-fit:cover;background:var(--hover)}
-.compose{display:flex;gap:14px;padding:0;background:transparent}
+.compose-box{border-bottom:1px solid var(--rule);background:var(--panel)}
+.compose-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:none;background:transparent;padding:12px 20px;font-size:14px;font-weight:700;text-align:left}
+.compose-head:hover{background:var(--hover)}
+.compose-head svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;flex:none}
+.compose-box.open .compose-head svg{transform:rotate(180deg)}
+.compose{display:flex;gap:14px;padding:4px 20px 18px;background:transparent}
+.compose[hidden]{display:none}
 .compose .right{flex:1;min-width:0}
 .compose textarea{width:100%;border:1px solid var(--rule);border-radius:4px;outline:none;background:var(--paper);color:var(--ink);font:inherit;font-size:16px;line-height:1.7;resize:vertical;padding:10px 12px;min-height:92px}
 .compose textarea:focus{border-color:var(--ai)}
@@ -114,10 +120,6 @@ label.anon-row{display:flex;align-items:center;justify-content:flex-start;gap:10
 .menu-profile .n{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .menu-item{width:100%;text-align:left;border:1px solid var(--rule);border-radius:8px;background:var(--panel);padding:10px 12px;font-size:14px;font-weight:600}
 .menu-item:hover{background:var(--hover)}
-.fab{position:fixed;right:max(20px,calc((100vw - 680px)/2 + 20px));bottom:24px;width:56px;height:56px;border:none;border-radius:50%;background:var(--ai);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:30}
-.fab:hover{filter:brightness(1.1)}
-.fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
-#list{padding-bottom:104px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:4px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){.toast,.anon-row .switch,.anon-row .switch::after{transition:none}}
@@ -127,8 +129,8 @@ img{max-width:100%}
 main{border:none}
 header{padding:12px 14px;gap:8px}
 header h1{font-size:17px;white-space:nowrap}
-.compose{gap:10px}
-.fab{right:16px;bottom:18px;width:54px;height:54px}
+.compose{gap:10px;padding:4px 14px 14px}
+.compose-head{padding:12px 14px}
 .card{padding:14px;gap:10px}
 .av{width:36px;height:36px;font-size:15px}
 .bar{gap:18px}
@@ -158,10 +160,9 @@ header h1{font-size:17px;white-space:nowrap}
 </div>
 </header>
 
-<dialog id="composeDlg">
-<div class="dlg">
-<h2>投稿</h2>
-<section class="compose">
+<section class="compose-box" id="composeBox">
+<button type="button" class="compose-head" id="composeToggle" aria-expanded="false"><span>投稿する</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+<div class="compose" id="composeBody" hidden>
 <div class="av" id="cAv"></div>
 <div class="right">
 <textarea id="text" maxlength="500" rows="3" placeholder="困っていること、聞きたいことを書く"></textarea>
@@ -173,14 +174,11 @@ header h1{font-size:17px;white-space:nowrap}
 <button class="btn" id="postBtn">投稿</button>
 </div>
 </div>
-</section>
-<div class="foot"><button class="btn ghost small" id="composeClose">閉じる</button></div>
 </div>
-</dialog>
+</section>
 
 <div id="list"></div>
 </main>
-<button class="fab" id="fabBtn" aria-label="投稿する"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <dialog id="dlg">
 <div class="dlg">
@@ -521,9 +519,13 @@ function shrink(file){
   });
 }
 
-const composeDlg=$('#composeDlg');
-$('#fabBtn').onclick=()=>{paintMe();composeDlg.showModal();setTimeout(()=>text.focus(),50)};
-$('#composeClose').onclick=()=>composeDlg.close();
+function setCompose(open){
+  $('#composeBox').classList.toggle('open',open);
+  $('#composeBody').hidden=!open;
+  $('#composeToggle').setAttribute('aria-expanded',String(open));
+  if(open){paintMe();setTimeout(()=>text.focus(),50)}
+}
+$('#composeToggle').onclick=()=>setCompose($('#composeBody').hidden);
 const confirmDlg=$('#confirmDlg');
 $('#postBtn').onclick=()=>{
   const v=text.value.trim();
@@ -547,7 +549,7 @@ $('#confirmPost').onclick=async()=>{
   btn.disabled=false;
   if(r.ok){
     confirmDlg.close();
-    composeDlg.close();
+    setCompose(false);
     text.value='';
     localStorage.removeItem('draft');
     updateCount();
@@ -657,6 +659,7 @@ $('#adminLogoutBtn').onclick=async()=>{
 };
 $('#anonMode').checked=isAnon();
 paintMe();
+if(text.value)setCompose(true);
 load();
 </script>
 </body>
