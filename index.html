@@ -21,7 +21,7 @@ header h1{display:flex;align-items:center;gap:10px;font-size:18px;margin:0;font-
 .av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px;user-select:none}
 .av.s{width:30px;height:30px;font-size:13px;border-radius:50%}
 img.av{object-fit:cover;background:var(--hover)}
-.compose{display:flex;gap:14px;padding:18px 20px;background:var(--panel);border-bottom:1px solid var(--rule)}
+.compose{display:flex;gap:14px;padding:0;background:transparent}
 .compose .right{flex:1;min-width:0}
 .compose textarea{width:100%;border:1px solid var(--rule);border-radius:4px;outline:none;background:var(--paper);color:var(--ink);font:inherit;font-size:16px;line-height:1.7;resize:vertical;padding:10px 12px;min-height:92px}
 .compose textarea:focus{border-color:var(--ai)}
@@ -88,9 +88,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg .foot{display:flex;justify-content:flex-end;gap:8px}
 .dlg .av.big{width:64px;height:64px;font-size:26px;border-radius:50%}
 .profile-row{display:flex;align-items:center;gap:12px}
-.dlg label.anon-row{display:flex;align-items:center;justify-content:flex-start;gap:10px;border:1px solid var(--rule);border-radius:4px;padding:12px;cursor:pointer;margin-bottom:0}
+label.anon-row{display:flex;align-items:center;justify-content:flex-start;gap:10px;border:1px solid var(--rule);border-radius:4px;padding:12px;cursor:pointer;margin-bottom:0}
 .anon-row .txt{flex:1;min-width:0}
-.dlg .anon-row input{position:absolute;opacity:0;width:0;height:0;padding:0;margin:0;border:none;pointer-events:none}
+.anon-row input{position:absolute;opacity:0;width:0;height:0;padding:0;margin:0;border:none;pointer-events:none}
 .anon-row .switch{display:block;position:relative;width:44px;height:24px;border-radius:999px;background:#cccccc;transition:background .2s;flex:none}
 .anon-row .switch::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#ffffff;transition:transform .2s}
 .anon-row input:checked + .switch{background:#007aff}
@@ -104,6 +104,20 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .confirm-img{max-width:100%;border-radius:4px}
 .confirm-img[hidden]{display:none}
 .confirm-head{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.menu-wrap{position:relative;margin-left:auto}
+.menu-btn{width:40px;height:40px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);display:flex;align-items:center;justify-content:center}
+.menu-btn:hover{background:var(--hover)}
+.menu-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.menu{position:absolute;top:calc(100% + 8px);right:0;width:min(300px,calc(100vw - 28px));background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:20}
+.menu[hidden]{display:none}
+.menu-profile{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
+.menu-profile .n{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu-item{width:100%;text-align:left;border:1px solid var(--rule);border-radius:8px;background:var(--panel);padding:10px 12px;font-size:14px;font-weight:600}
+.menu-item:hover{background:var(--hover)}
+.fab{position:fixed;right:max(20px,calc((100vw - 680px)/2 + 20px));bottom:24px;width:56px;height:56px;border:none;border-radius:50%;background:var(--ai);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:30}
+.fab:hover{filter:brightness(1.1)}
+.fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+#list{padding-bottom:104px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:4px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){.toast,.anon-row .switch,.anon-row .switch::after{transition:none}}
@@ -113,8 +127,8 @@ img{max-width:100%}
 main{border:none}
 header{padding:12px 14px;gap:8px}
 header h1{font-size:17px;white-space:nowrap}
-.me{max-width:48%;padding-right:10px}
-.compose{padding:14px;gap:10px}
+.compose{gap:10px}
+.fab{right:16px;bottom:18px;width:54px;height:54px}
 .card{padding:14px;gap:10px}
 .av{width:36px;height:36px;font-size:15px}
 .bar{gap:18px}
@@ -133,9 +147,20 @@ header h1{font-size:17px;white-space:nowrap}
 <main>
 <header>
 <h1>匿名掲示板 <span class="admin-badge" id="adminBadge" hidden>管理者</span></h1>
-<button class="me" id="meBtn" aria-label="プロフィールを開く"><span class="av s" id="meAv"></span><span class="n" id="meName"></span></button>
+<div class="menu-wrap">
+<button class="menu-btn" id="menuBtn" aria-label="メニューを開く" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<div class="menu" id="menu" hidden>
+<div class="menu-profile"><span class="av s" id="meAv"></span><span class="n" id="meName"></span></div>
+<button type="button" class="menu-item" id="profileBtn">プロフィール編集</button>
+<label class="anon-row"><input type="checkbox" id="anonMode" role="switch"><span class="switch" aria-hidden="true"></span><span class="txt"><span class="t">匿名モード</span><br><span class="d">オンの間は「匿名」で表示されます。</span></span></label>
+<button type="button" class="menu-item" id="menuAdminBtn">管理者ログイン</button>
+</div>
+</div>
 </header>
 
+<dialog id="composeDlg">
+<div class="dlg">
+<h2>投稿</h2>
 <section class="compose">
 <div class="av" id="cAv"></div>
 <div class="right">
@@ -149,9 +174,13 @@ header h1{font-size:17px;white-space:nowrap}
 </div>
 </div>
 </section>
+<div class="foot"><button class="btn ghost small" id="composeClose">閉じる</button></div>
+</div>
+</dialog>
 
 <div id="list"></div>
 </main>
+<button class="fab" id="fabBtn" aria-label="投稿する"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <dialog id="dlg">
 <div class="dlg">
@@ -166,7 +195,6 @@ header h1{font-size:17px;white-space:nowrap}
 <input id="nameInput" maxlength="20" placeholder="匿名">
 <p class="hint">変更すると、これまでの自分の投稿とコメントの名前も書き換わります。匿名モードで投稿したものは書き換わりません。</p>
 </div>
-<label class="anon-row"><input type="checkbox" id="anonMode" role="switch"><span class="switch" aria-hidden="true"></span><span class="txt"><span class="t">匿名モード</span><br><span class="d">オンの間は、投稿・コメント・返信が「匿名」で表示されます。</span></span></label>
 <div class="sec">
 <div>
 <label for="codeShow">引き継ぎコード(他人に教えない)</label>
@@ -493,6 +521,9 @@ function shrink(file){
   });
 }
 
+const composeDlg=$('#composeDlg');
+$('#fabBtn').onclick=()=>{paintMe();composeDlg.showModal();setTimeout(()=>text.focus(),50)};
+$('#composeClose').onclick=()=>composeDlg.close();
 const confirmDlg=$('#confirmDlg');
 $('#postBtn').onclick=()=>{
   const v=text.value.trim();
@@ -516,6 +547,7 @@ $('#confirmPost').onclick=async()=>{
   btn.disabled=false;
   if(r.ok){
     confirmDlg.close();
+    composeDlg.close();
     text.value='';
     localStorage.removeItem('draft');
     updateCount();
@@ -528,7 +560,13 @@ $('#confirmPost').onclick=async()=>{
 };
 
 const dlg=$('#dlg');
-$('#meBtn').onclick=()=>{
+const menu=$('#menu');
+function closeMenu(){menu.hidden=true;$('#menuBtn').setAttribute('aria-expanded','false')}
+$('#menuBtn').onclick=e=>{e.stopPropagation();$('#anonMode').checked=isAnon();paintMe();menu.hidden=!menu.hidden;$('#menuBtn').setAttribute('aria-expanded',String(!menu.hidden))};
+document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('.menu-wrap'))closeMenu()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+$('#menuAdminBtn').onclick=()=>{closeMenu();if(adminToken()&&S.admin){$('#adminLogoutBtn').click()}else{$('#profileBtn').click();setTimeout(()=>$('#adminPw').focus(),50)}};
+$('#profileBtn').onclick=()=>{closeMenu();
   S.avatarDraft=getAvatar();
   paintAvatarEl($('#dlgAv'),getName(),S.avatarDraft);
   $('#nameInput').value=localStorage.getItem('name')||'';
@@ -597,6 +635,8 @@ function paintAdmin(){
   if(b)b.hidden=!inn;
   const badge=$('#adminBadge');
   if(badge)badge.hidden=!inn;
+  const mb=$('#menuAdminBtn');
+  if(mb)mb.textContent=inn?'管理者ログアウト':'管理者ログイン';
 }
 $('#adminLoginBtn').onclick=async()=>{
   const pw=$('#adminPw').value;
@@ -615,6 +655,7 @@ $('#adminLogoutBtn').onclick=async()=>{
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logout',admin_token:adminToken()})})}catch(e){}
   localStorage.removeItem('adminToken');S.admin=false;paintAdmin();toast('ログアウトしました');load();
 };
+$('#anonMode').checked=isAnon();
 paintMe();
 load();
 </script>
