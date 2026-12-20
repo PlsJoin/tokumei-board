@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>匿名掲示板</title>
 <style>
-:root{--desk:#ffffff;--paper:#ffffff;--panel:#ffffff;--ink:#111111;--sub:#666666;--rule:#e0e0e0;--ai:#007aff;--ai-text:#ffffff;--shu:#c62828;--hover:#f5f5f5;--switch-off:#e9e9ea}
-@media (prefers-color-scheme:dark){:root{--desk:#111111;--paper:#111111;--panel:#1a1a1a;--ink:#eeeeee;--sub:#999999;--rule:#333333;--ai:#0a84ff;--ai-text:#ffffff;--shu:#ff6b60;--hover:#222222;--switch-off:#39393d}}
+:root{--desk:#ffffff;--paper:#ffffff;--panel:#ffffff;--ink:#111111;--sub:#666666;--rule:#e0e0e0;--ai:#007aff;--ai-text:#ffffff;--shu:#c62828;--hover:#f5f5f5;--bar:#f2f2f2;--switch-off:#e9e9ea}
+@media (prefers-color-scheme:dark){:root{--desk:#111111;--paper:#111111;--panel:#1a1a1a;--ink:#eeeeee;--sub:#999999;--rule:#333333;--ai:#0a84ff;--ai-text:#ffffff;--shu:#ff6b60;--hover:#222222;--bar:#222222;--switch-off:#39393d}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--desk);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;line-height:1.6}
 main{width:100%;max-width:680px;margin:0 auto;min-height:100vh;background:var(--paper);border-left:1px solid var(--rule);border-right:1px solid var(--rule)}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--ai);outline-offset:2px}
-header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;height:65px;padding:0 20px;background:var(--paper);border-bottom:1px solid var(--rule)}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;height:60px;padding:0 16px;background:var(--paper);border-bottom:1px solid var(--rule)}
 header h1{display:flex;align-items:center;gap:10px;font-size:18px;margin:0;font-weight:700}
 .me{display:flex;align-items:center;gap:8px;border:1px solid var(--rule);background:var(--panel);border-radius:8px;padding:4px 12px 4px 4px;max-width:52%}
 .me:hover{background:var(--hover)}
@@ -21,11 +21,16 @@ header h1{display:flex;align-items:center;gap:10px;font-size:18px;margin:0;font-
 .av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px;user-select:none}
 .av.s{width:30px;height:30px;font-size:13px;border-radius:50%}
 img.av{object-fit:cover;background:var(--hover)}
-.compose-box{position:sticky;top:65px;z-index:9;border-bottom:1px solid var(--rule);background:var(--panel);max-height:calc(100dvh - 65px);overflow-y:auto}
-.compose-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;border:none;background:transparent;padding:12px 20px;font-size:14px;font-weight:700;text-align:left}
-.compose-head:hover{background:var(--hover)}
-.compose-head svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;flex:none}
-.compose-box.open .compose-head svg{transform:rotate(180deg)}
+.compose-box{position:sticky;top:60px;z-index:9;border-bottom:1px solid var(--rule);background:var(--panel);max-height:calc(100dvh - 60px);overflow-y:auto}
+.compose-head{width:100%;display:flex;align-items:center;gap:10px;border:none;background:var(--bar);padding:0 16px;min-height:52px;font-size:15px;font-weight:700;text-align:left;color:var(--ink)}
+.compose-head:hover{filter:brightness(.97)}
+.compose-head:active{filter:brightness(.94)}
+.compose-head .pen{width:32px;height:32px;border-radius:50%;background:var(--ai);display:flex;align-items:center;justify-content:center;flex:none}
+.compose-head .pen svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.compose-head .lbl{flex:1}
+.compose-head .chev{width:20px;height:20px;fill:none;stroke:var(--sub);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;flex:none}
+.compose-box.open .compose-head .chev{transform:rotate(180deg)}
+.compose-box.open .compose-head{border-bottom:1px solid var(--rule)}
 .compose{display:flex;gap:14px;padding:4px 20px 18px;background:transparent}
 .compose[hidden]{display:none}
 .compose .right{flex:1;min-width:0}
@@ -48,23 +53,23 @@ img.av{object-fit:cover;background:var(--hover)}
 #postBtn{padding:4px 12px;font-size:13px}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
 .btn.ghost:hover{background:var(--hover);filter:none}
-.card{display:flex;gap:14px;padding:18px 20px;border-bottom:1px solid var(--rule)}
+.card{display:flex;gap:14px;padding:16px 20px 12px;border-bottom:1px solid var(--rule)}
 .main{flex:1;min-width:0}
 .head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .head b{font-size:15px;font-weight:700}
 .head .t{font-size:12px;color:var(--sub)}
 .own{margin-left:auto;display:flex;gap:2px}
-.own button{border:none;background:transparent;color:var(--sub);font-size:13px;padding:2px 8px;border-radius:4px}
+.own button{border:none;background:transparent;color:var(--sub);font-size:13px;padding:6px 10px;border-radius:6px;min-height:32px}
 .own button:hover{background:var(--hover);color:var(--ink)}
 .own button.d:hover{color:var(--shu)}
 .body{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:15px;line-height:1.85;margin-top:4px}
 .pic{display:block;margin-top:12px;max-width:100%;max-height:420px;border-radius:4px;border:1px solid var(--rule);cursor:zoom-in;object-fit:cover}
 .edit-area{width:100%;margin-top:6px;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;line-height:1.7;padding:10px 12px;resize:vertical;min-height:84px}
 .row{display:flex;gap:8px;margin-top:8px}
-.bar{display:flex;gap:22px;margin-top:10px}
-.act{display:flex;align-items:center;gap:7px;border:none;background:transparent;color:var(--sub);font-size:13px;padding:4px 0}
+.bar{display:flex;gap:8px;margin-top:8px;margin-left:-8px}
+.act{display:flex;align-items:center;gap:7px;border:none;background:transparent;color:var(--sub);font-size:13px;padding:8px;border-radius:8px;min-height:36px}
 .act svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.act:hover{color:var(--ink)}
+.act:hover{color:var(--ink);background:var(--hover)}
 .act.c.on{color:var(--ai)}
 .act.like:hover{color:var(--shu)}
 .act.like.liked{color:var(--shu)}
@@ -73,7 +78,7 @@ img.av{object-fit:cover;background:var(--hover)}
 .cm{display:flex;gap:10px;margin-bottom:16px}
 .cm .head b{font-size:14px}
 .cm .body{font-size:14px;line-height:1.75}
-.cm-toggle{border:none;background:transparent;color:var(--sub);font-size:12px;padding:4px 0 0}
+.cm-toggle{border:none;background:transparent;color:var(--sub);font-size:13px;padding:6px 8px 6px 0;border-radius:6px;min-height:32px}
 .cm-toggle:hover{color:var(--ai)}
 .replies{margin:10px 0 0;padding-left:12px;border-left:1px solid var(--rule)}
 .cm-form{display:flex;gap:8px;align-items:center}
@@ -111,19 +116,27 @@ label.anon-row{display:flex;align-items:center;justify-content:flex-start;gap:10
 .confirm-img{max-width:100%;border-radius:4px}
 .confirm-img[hidden]{display:none}
 .confirm-head{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
-.menu-wrap{position:relative;flex:none}
-.menu-btn{width:40px;height:40px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);display:flex;align-items:center;justify-content:center}
+.menu-btn{width:44px;height:44px;border:none;border-radius:8px;background:transparent;display:flex;align-items:center;justify-content:center;flex:none;margin-left:-8px}
 .menu-btn:hover{background:var(--hover)}
-.menu-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-.menu{position:absolute;top:calc(100% + 8px);left:0;width:min(300px,calc(100vw - 28px));background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:20}
-.menu[hidden]{display:none}
-.menu-profile{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--rule)}
-.menu-profile .n{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.menu-item{width:100%;text-align:left;border:1px solid var(--rule);border-radius:8px;background:var(--panel);padding:10px 12px;font-size:14px;font-weight:600}
+.menu-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
+.overlay.show{opacity:1;pointer-events:auto}
+.sidebar{position:fixed;top:0;left:0;bottom:0;width:min(300px,85vw);background:var(--paper);z-index:41;transform:translateX(-100%);transition:transform .25s ease;display:flex;flex-direction:column;box-shadow:2px 0 16px rgba(0,0,0,.15);overflow-y:auto}
+.sidebar.open{transform:translateX(0)}
+.side-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--rule)}
+.side-head .t{font-size:16px;font-weight:700}
+.side-close{width:40px;height:40px;border:none;border-radius:8px;background:transparent;display:flex;align-items:center;justify-content:center}
+.side-close:hover{background:var(--hover)}
+.side-close svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.side-body{padding:16px;display:flex;flex-direction:column;gap:14px}
+.menu-profile{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.menu-profile .n{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu-item{width:100%;text-align:left;border:none;border-radius:8px;background:transparent;padding:12px;font-size:15px;font-weight:600;min-height:48px;display:flex;align-items:center;gap:10px}
 .menu-item:hover{background:var(--hover)}
+.menu-item svg{width:20px;height:20px;fill:none;stroke:var(--sub);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:4px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
-@media (prefers-reduced-motion:reduce){.toast,.anon-row .switch,.anon-row .switch::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.toast,.anon-row .switch,.anon-row .switch::after,.sidebar,.overlay,.compose-head .chev{transition:none}}
 input,textarea,select{font-size:16px}
 img{max-width:100%}
 @media (max-width:700px){
@@ -131,7 +144,7 @@ main{border:none}
 header{padding:0 14px;gap:10px}
 header h1{font-size:17px;white-space:nowrap}
 .compose{gap:10px;padding:4px 14px 14px}
-.compose-head{padding:12px 14px}
+.compose-head{padding:0 14px}
 .card{padding:14px;gap:10px}
 .av{width:36px;height:36px;font-size:15px}
 .bar{gap:18px}
@@ -149,20 +162,22 @@ header h1{font-size:17px;white-space:nowrap}
 <body>
 <main>
 <header>
-<div class="menu-wrap">
-<button class="menu-btn" id="menuBtn" aria-label="メニューを開く" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-<div class="menu" id="menu" hidden>
-<div class="menu-profile"><span class="av s" id="meAv"></span><span class="n" id="meName"></span></div>
-<button type="button" class="menu-item" id="profileBtn">プロフィール編集</button>
-<label class="anon-row"><input type="checkbox" id="anonMode" role="switch"><span class="switch" aria-hidden="true"></span><span class="txt"><span class="t">匿名モード</span><br><span class="d">オンの間は「匿名」で表示されます。</span></span></label>
-<button type="button" class="menu-item" id="menuAdminBtn">管理者ログイン</button>
-</div>
-</div>
+<button class="menu-btn" id="menuBtn" aria-label="メニューを開く" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <h1>匿名掲示板 <span class="admin-badge" id="adminBadge" hidden>管理者</span></h1>
 </header>
+<div class="overlay" id="overlay"></div>
+<aside class="sidebar" id="menu" aria-hidden="true">
+<div class="side-head"><span class="t">メニュー</span><button type="button" class="side-close" id="menuClose" aria-label="メニューを閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="side-body">
+<div class="menu-profile"><span class="av" id="meAv"></span><span class="n" id="meName"></span></div>
+<button type="button" class="menu-item" id="profileBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>プロフィール編集</button>
+<label class="anon-row"><input type="checkbox" id="anonMode" role="switch"><span class="switch" aria-hidden="true"></span><span class="txt"><span class="t">匿名モード</span><br><span class="d">オンの間は「匿名」で表示されます。</span></span></label>
+<button type="button" class="menu-item" id="menuAdminBtn"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="menuAdminLabel">管理者ログイン</span></button>
+</div>
+</aside>
 
 <section class="compose-box" id="composeBox">
-<button type="button" class="compose-head" id="composeToggle" aria-expanded="false"><span>投稿する</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+<button type="button" class="compose-head" id="composeToggle" aria-expanded="false" aria-label="投稿欄を開く"><span class="pen"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span><span class="lbl">投稿</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
 <div class="compose" id="composeBody" hidden>
 <div class="av" id="cAv"></div>
 <div class="right">
@@ -531,7 +546,7 @@ function shrink(file){
 function setCompose(open){
   $('#composeBox').classList.toggle('open',open);
   $('#composeBody').hidden=!open;
-  $('#composeToggle').setAttribute('aria-expanded',String(open));
+  $('#composeToggle').setAttribute('aria-expanded',String(open));$('#composeToggle').setAttribute('aria-label',open?'投稿欄を閉じる':'投稿欄を開く');
   if(open){paintMe();setTimeout(()=>text.focus(),50)}
 }
 $('#composeToggle').onclick=()=>setCompose($('#composeBody').hidden);
@@ -572,9 +587,11 @@ $('#confirmPost').onclick=async()=>{
 
 const dlg=$('#dlg');
 const menu=$('#menu');
-function closeMenu(){menu.hidden=true;$('#menuBtn').setAttribute('aria-expanded','false')}
-$('#menuBtn').onclick=e=>{e.stopPropagation();$('#anonMode').checked=isAnon();paintMe();menu.hidden=!menu.hidden;$('#menuBtn').setAttribute('aria-expanded',String(!menu.hidden))};
-document.addEventListener('click',e=>{if(!menu.hidden&&!e.target.closest('.menu-wrap'))closeMenu()});
+function openMenu(){$('#anonMode').checked=isAnon();paintMe();menu.classList.add('open');menu.setAttribute('aria-hidden','false');$('#overlay').classList.add('show');$('#menuBtn').setAttribute('aria-expanded','true');document.body.style.overflow='hidden'}
+function closeMenu(){menu.classList.remove('open');menu.setAttribute('aria-hidden','true');$('#overlay').classList.remove('show');$('#menuBtn').setAttribute('aria-expanded','false');document.body.style.overflow=''}
+$('#menuBtn').onclick=openMenu;
+$('#menuClose').onclick=closeMenu;
+$('#overlay').onclick=closeMenu;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
 $('#menuAdminBtn').onclick=()=>{closeMenu();if(adminToken()&&S.admin){$('#adminLogoutBtn').click()}else{$('#profileBtn').click();setTimeout(()=>$('#adminPw').focus(),50)}};
 $('#profileBtn').onclick=()=>{closeMenu();
@@ -646,7 +663,7 @@ function paintAdmin(){
   if(b)b.hidden=!inn;
   const badge=$('#adminBadge');
   if(badge)badge.hidden=!inn;
-  const mb=$('#menuAdminBtn');
+  const mb=$('#menuAdminLabel');
   if(mb)mb.textContent=inn?'管理者ログアウト':'管理者ログイン';
 }
 $('#adminLoginBtn').onclick=async()=>{
