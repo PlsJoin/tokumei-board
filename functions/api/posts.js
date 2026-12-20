@@ -1,3 +1,4 @@
+const ADMIN_HASH='1985e457ffe5c49c5a8c818557d271f9617721154e01abfe4661ed8fc8aea258';
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json','cache-control':'no-store'}});
 
 async function hash(k){
@@ -14,10 +15,34 @@ async function ensure(db){
   for(const c of ["owner text","name text","image text","avatar text"]){try{await db.prepare("alter table posts add column "+c).run()}catch(e){}}
   await db.prepare("create table if not exists comments (id integer primary key autoincrement, post_id integer not null, owner text, name text, body text, created_at text)").run();
   for(const c of ["parent_id integer","avatar text"]){try{await db.prepare("alter table comments add column "+c).run()}catch(e){}}
+  await db.prepare("create table if not exists sessions (token_hash text primary key, expires_at integer not null)").run();
+  await db.prepare("create table if not exists login_fails (id integer primary key autoincrement, ip text, at integer not null)").run();
   await db.prepare("create table if not exists likes (post_id integer not null, owner text not null, primary key (post_id, owner))").run();
+}
+
+function safeEq(a,b){
+  if(a.length!==b.length)return false;
+  let x=0;
+  for(let i=0;i<a.length;i++)x|=a.charCodeAt(i)^b.charCodeAt(i);
+  return x===0;
+}
+async function isAdmin(request,env){
+  const t=request.headers.get('x-admin-token')||'';
+  if(t.length<32)return false;
+  const th=await hash(t);
+  const row=await env.DB.prepare('select token_hash from sessions where token_hash=? and expires_at>?').bind(th,Date.now()).first();
+  return !!row;
+}
+async function isAdminBody(d,env){
+  const t=String(d.admin_token||'');
+  if(t.length<32)return false;
+  const th=await hash(t);
+  const row=await env.DB.prepare('select token_hash from sessions where token_hash=? and expires_at>?').bind(th,Date.now()).first();
+  return !!row;
 }
 export async function onRequestGet({request,env}){
   await ensure(env.DB);
+  const admin=await isAdmin(request,env);
   const k=request.headers.get('x-owner-key')||'';
   const me=k.length>=16?await hash(k):'';
   const posts=(await env.DB.prepare('select id,owner,name,body,image,avatar,likes,created_at from posts order by id desc limit 100').all()).results;
@@ -55,13 +80,54 @@ export async function onRequestGet({request,env}){
       comments:cs
     };
   });
-  return json(out);
+  return json({admin,posts:out});
 }
 
 export async function onRequestPost({request,env}){
   await ensure(env.DB);
   let d;
   try{d=await request.json()}catch(e){return json({error:'bad json'},400)}
+
+  const db0=env.DB;
+  if(d.action==='admin_login'){
+    const ip=request.headers.get('cf-connecting-ip')||'unknown';
+    const now=Date.now();
+    await db0.prepare('delete from login_fails where at<?').bind(now-15*60*1000).run();
+    const fails=await db0.prepare('select count(*) as c from login_fails where ip=? and at>?').bind(ip,now-15*60*1000).first();
+    if(fails&&fails.c>=5)return json({error:'locked'},429);
+    const pw=String(d.password||'');
+    const ph=pw?await hash(pw):'';
+    if(!safeEq(ph,ADMIN_HASH)){
+      await db0.prepare('insert into login_fails (ip,at) values (?,?)').bind(ip,now).run();
+      return json({error:'forbidden'},403);
+    }
+    await db0.prepare('delete from login_fails where ip=?').bind(ip).run();
+    const token=[...crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    const th=await hash(token);
+    await db0.prepare('delete from sessions where expires_at<?').bind(now).run();
+    await db0.prepare('insert into sessions (token_hash,expires_at) values (?,?)').bind(th,now+7*24*3600*1000).run();
+    return json({ok:true,token});
+  }
+  if(d.action==='admin_logout'){
+    const t=String(d.admin_token||request.headers.get('x-admin-token')||'');
+    if(t){const th=await hash(t);await db0.prepare('delete from sessions where token_hash=?').bind(th).run();}
+    return json({ok:true});
+  }
+  if(d.action==='admin_delete_post'||d.action==='admin_delete_comment'){
+    if(!(await isAdminBody(d,env))&&!(await isAdmin(request,env)))return json({error:'forbidden'},403);
+    const aid=Number(d.id);
+    if(!Number.isInteger(aid))return json({error:'id'},400);
+    if(d.action==='admin_delete_post'){
+      await db0.batch([
+        db0.prepare('delete from comments where post_id=?').bind(aid),
+        db0.prepare('delete from likes where post_id=?').bind(aid),
+        db0.prepare('delete from posts where id=?').bind(aid)
+      ]);
+    }else{
+      await db0.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) delete from comments where id in (select id from tree)').bind(aid).run();
+    }
+    return json({ok:true});
+  }
   const k=String(d.key||'');
   if(k.length<16)return json({error:'key'},400);
   const me=await hash(k);

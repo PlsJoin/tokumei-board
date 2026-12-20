@@ -85,6 +85,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .dlg .hint{font-size:12px;color:var(--sub);margin:0}
 .dlg .sec{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
 .dlg .foot{display:flex;justify-content:flex-end;gap:8px}
+.admin-badge{font-size:12px;font-weight:800;color:var(--danger);border:1px solid var(--danger);border-radius:999px;padding:2px 8px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
@@ -94,7 +95,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <body>
 <main>
 <header>
-<h1>匿名掲示板</h1>
+<h1>匿名掲示板 <span class="admin-badge" id="adminBadge" hidden>管理者</span></h1>
 <button class="me" id="meBtn" aria-label="プロフィールを開く"><span class="av s" id="meAv"></span><span class="n" id="meName"></span></button>
 </header>
 
@@ -138,6 +139,17 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <input id="codeIn" placeholder="コードを貼り付け">
 </div>
 </div>
+<div class="sec" id="adminSec">
+<div id="adminLoggedOut">
+<label for="adminPw">管理者ログイン</label>
+<input id="adminPw" type="password" autocomplete="current-password" placeholder="管理者パスワード">
+<div class="row"><button type="button" class="btn small" id="adminLoginBtn">管理者としてログイン</button></div>
+</div>
+<div id="adminLoggedIn" hidden>
+<p class="hint"><span class="admin-badge">管理者</span> 管理者としてログイン中です。全ての投稿とコメントを削除できます。</p>
+<div class="row"><button type="button" class="btn ghost small" id="adminLogoutBtn">ログアウト</button></div>
+</div>
+</div>
 <div class="foot"><button class="btn ghost small" id="dlgClose">閉じる</button><button class="btn small" id="dlgSave">保存</button></div>
 </div>
 </dialog>
@@ -146,7 +158,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <script>
 const API='/api/posts';
-const S={posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null};
+const S={admin:false,posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null};
 const $=s=>document.querySelector(s);
 const list=$('#list');
 
@@ -167,6 +179,7 @@ function key(){
   return k;
 }
 function getName(){return (localStorage.getItem('name')||'').trim()||'匿名'}
+function adminToken(){return localStorage.getItem('adminToken')||''}
 function getAvatar(){return localStorage.getItem('avatar')||''}
 
 function hue(s){let h=0;for(const c of s)h=(h*31+c.codePointAt(0))%360;return h}
@@ -199,16 +212,19 @@ function toast(t){
 
 async function send(body){
   try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({},body,{key:key(),name:getName(),avatar:getAvatar()}))});
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({},body,{key:key(),name:getName(),avatar:getAvatar(),admin_token:adminToken()}))});
     return r;
   }catch(e){return {ok:false}}
 }
 
 async function load(){
   try{
-    const r=await fetch(API,{headers:{'x-owner-key':key()}});
+    const r=await fetch(API,{headers:{'x-owner-key':key(),'x-admin-token':adminToken()}});
     if(!r.ok){toast('読み込みに失敗しました');return}
-    S.posts=await r.json();
+    const data=await r.json();
+    if(Array.isArray(data)){S.posts=data;S.admin=false}else{S.posts=data.posts||[];S.admin=!!data.admin}
+    if(adminToken()&&!S.admin)localStorage.removeItem('adminToken');
+    paintAdmin();
     render();
   }catch(e){toast('読み込みに失敗しました')}
 }
@@ -219,7 +235,7 @@ function commentHtml(c,postId){
   const open=S.openCm.has(c.id);
   const d=S.rdrafts[c.id]||'';
   let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><b>'+esc(c.name)+'</b><span class="t">'+esc(c.created_at)+'</span>'+
-    (c.mine?'<span class="own"><button class="d" data-act="delcm" data-cid="'+c.id+'">削除</button></span>':'')+
+    ((c.mine||S.admin)?'<span class="own"><button class="d" data-act="delcm" data-cid="'+c.id+'">削除</button></span>':'')+
     '</div><div class="body">'+esc(c.body)+'</div>'+
     '<button class="cm-toggle" data-act="togglecm" data-cid="'+c.id+'">返信 '+n+'件</button>';
   if(open){
@@ -239,7 +255,7 @@ function card(p){
   const open=S.open.has(p.id);
   const editing=S.editing===p.id;
   const n=p.comment_count!=null?p.comment_count:(p.comments||[]).length;
-  const own=p.mine&&!editing?'<span class="own"><button data-act="edit">編集</button><button class="d" data-act="del">削除</button></span>':'';
+  const own=!editing&&((p.mine||S.admin))?'<span class="own">'+(p.mine?'<button data-act="edit">編集</button>':'')+'<button class="d" data-act="del">削除</button></span>':'';
   const body=editing
     ?'<textarea class="edit-area" maxlength="500">'+esc(p.body)+'</textarea><div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div>'
     :(p.body?'<div class="body">'+esc(p.body)+'</div>':'');
@@ -304,7 +320,7 @@ list.addEventListener('click',async e=>{
   }
   if(act==='del'){
     if(!confirm('この投稿を削除しますか?コメントも一緒に消えます。'))return;
-    const r=await send({action:'delete',id});
+    const r=await send({action:(S.admin&&!(p&&p.mine))?'admin_delete_post':'delete',id});
     if(r.ok)toast('削除しました');else toast('削除に失敗しました');
     load();
     return;
@@ -341,7 +357,7 @@ list.addEventListener('click',async e=>{
   }
   if(act==='delcm'){
     if(!confirm('このコメントを削除しますか?'))return;
-    const r=await send({action:'delcomment',id:Number(b.dataset.cid)});
+    const r=await send({action:S.admin?'admin_delete_comment':'delcomment',id:Number(b.dataset.cid)});
     if(!r.ok)toast('削除に失敗しました');
     load();
   }
@@ -493,6 +509,32 @@ $('#dlgSave').onclick=async()=>{
   load();
 };
 
+
+function paintAdmin(){
+  const inn=!!adminToken()&&S.admin;
+  const a=$('#adminLoggedOut'),b=$('#adminLoggedIn');
+  if(a)a.hidden=inn;
+  if(b)b.hidden=!inn;
+  const badge=$('#adminBadge');
+  if(badge)badge.hidden=!inn;
+}
+$('#adminLoginBtn').onclick=async()=>{
+  const pw=$('#adminPw').value;
+  if(!pw){toast('パスワードを入力してください');return}
+  const btn=$('#adminLoginBtn');btn.disabled=true;
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_login',password:pw})});
+    const data=await r.json().catch(()=>({}));
+    if(r.ok&&data.token){localStorage.setItem('adminToken',data.token);$('#adminPw').value='';S.admin=true;paintAdmin();toast('管理者としてログインしました');dlg.close();load()}
+    else if(r.status===429)toast('失敗が続いたため一時的にロックされています');
+    else toast('パスワードが違います');
+  }catch(e){toast('ログインに失敗しました')}
+  btn.disabled=false;
+};
+$('#adminLogoutBtn').onclick=async()=>{
+  try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logout',admin_token:adminToken()})})}catch(e){}
+  localStorage.removeItem('adminToken');S.admin=false;paintAdmin();toast('ログアウトしました');load();
+};
 paintMe();
 load();
 </script>
