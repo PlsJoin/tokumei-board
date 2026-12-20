@@ -12,9 +12,9 @@ function jst(){
 
 async function ensure(db){
   await db.prepare("create table if not exists posts (id integer primary key autoincrement, owner text, name text, body text, image text, likes integer default 0, created_at text)").run();
-  for(const c of ["owner text","name text","image text","avatar text"]){try{await db.prepare("alter table posts add column "+c).run()}catch(e){}}
+  for(const c of ["owner text","name text","image text","avatar text","anon integer default 0"]){try{await db.prepare("alter table posts add column "+c).run()}catch(e){}}
   await db.prepare("create table if not exists comments (id integer primary key autoincrement, post_id integer not null, owner text, name text, body text, created_at text)").run();
-  for(const c of ["parent_id integer","avatar text"]){try{await db.prepare("alter table comments add column "+c).run()}catch(e){}}
+  for(const c of ["parent_id integer","avatar text","anon integer default 0"]){try{await db.prepare("alter table comments add column "+c).run()}catch(e){}}
   await db.prepare("create table if not exists sessions (token_hash text primary key, expires_at integer not null)").run();
   await db.prepare("create table if not exists login_fails (id integer primary key autoincrement, ip text, at integer not null)").run();
   await db.prepare("create table if not exists likes (post_id integer not null, owner text not null, primary key (post_id, owner))").run();
@@ -45,19 +45,20 @@ export async function onRequestGet({request,env}){
   const admin=await isAdmin(request,env);
   const k=request.headers.get('x-owner-key')||'';
   const me=k.length>=16?await hash(k):'';
-  const posts=(await env.DB.prepare('select id,owner,name,body,image,avatar,likes,created_at from posts order by id desc limit 100').all()).results;
+  const posts=(await env.DB.prepare('select id,owner,name,body,image,avatar,anon,likes,created_at from posts order by id desc limit 100').all()).results;
   const ids=posts.map(p=>p.id);
   let comments=[];
   if(ids.length){
-    comments=(await env.DB.prepare('select id,post_id,parent_id,owner,name,body,avatar,created_at from comments where post_id in ('+ids.map(()=>'?').join(',')+') order by id asc').bind(...ids).all()).results;
+    comments=(await env.DB.prepare('select id,post_id,parent_id,owner,name,body,avatar,anon,created_at from comments where post_id in ('+ids.map(()=>'?').join(',')+') order by id asc').bind(...ids).all()).results;
   }
   const liked=me?new Set((await env.DB.prepare('select post_id from likes where owner=?').bind(me).all()).results.map(r=>r.post_id)):new Set();
   const build=(list,parentId)=>{
     return list.filter(c=>(c.parent_id||null)===parentId).map(c=>({
       id:c.id,
-      name:c.name||'匿名',
+      name:c.anon?'匿名':(c.name||'匿名'),
       body:c.body,
-      avatar:c.avatar||'',
+      avatar:c.anon?'':(c.avatar||''),
+      anon:!!c.anon,
       created_at:c.created_at,
       mine:!!me&&c.owner===me,
       replies:build(list,c.id)
@@ -68,10 +69,11 @@ export async function onRequestGet({request,env}){
     const cs=build(comments.filter(c=>c.post_id===p.id),null);
     return {
       id:p.id,
-      name:p.name||'匿名',
+      name:p.anon?'匿名':(p.name||'匿名'),
       body:p.body||'',
       image:p.image||'',
-      avatar:p.avatar||'',
+      avatar:p.anon?'':(p.avatar||''),
+      anon:!!p.anon,
       likes:p.likes||0,
       created_at:p.created_at,
       mine:!!me&&p.owner===me,
@@ -131,9 +133,12 @@ export async function onRequestPost({request,env}){
   const k=String(d.key||'');
   if(k.length<16)return json({error:'key'},400);
   const me=await hash(k);
-  const name=String(d.name||'').trim().slice(0,20)||'匿名';
-  const avatar=String(d.avatar||'');
-  if(avatar&&(!avatar.startsWith('data:image/')||avatar.length>80000))return json({error:'avatar'},400);
+  const anon=d.anon?1:0;
+  const name=anon?'匿名':(String(d.name||'').trim().slice(0,20)||'匿名');
+  const avatar=anon?'':String(d.avatar||'');
+  const realName=String(d.name||'').trim().slice(0,20)||'匿名';
+  const realAvatar=String(d.avatar||'');
+  if(realAvatar&&(!realAvatar.startsWith('data:image/')||realAvatar.length>80000))return json({error:'avatar'},400);
   const id=Number(d.id);
   const db=env.DB;
   const recount=()=>db.prepare('update posts set likes=(select count(*) from likes where post_id=?) where id=?').bind(id,id);
@@ -143,7 +148,7 @@ export async function onRequestPost({request,env}){
     const image=String(d.image||'');
     if(!body&&!image)return json({error:'empty'},400);
     if(image&&(!image.startsWith('data:image/')||image.length>1500000))return json({error:'image'},400);
-    await db.prepare('insert into posts (owner,name,body,image,avatar,likes,created_at) values (?,?,?,?,?,0,?)').bind(me,name,body,image,avatar,jst()).run();
+    await db.prepare('insert into posts (owner,name,body,image,avatar,anon,likes,created_at) values (?,?,?,?,?,?,0,?)').bind(me,name,body,image,avatar,anon,jst()).run();
     return json({ok:true});
   }
 
@@ -194,7 +199,7 @@ export async function onRequestPost({request,env}){
       const parent=await db.prepare('select id from comments where id=? and post_id=?').bind(parentId,id).first();
       if(!parent)return json({error:'parent'},404);
     }
-    await db.prepare('insert into comments (post_id,parent_id,owner,name,body,avatar,created_at) values (?,?,?,?,?,?,?)').bind(id,parentId,me,name,body,avatar,jst()).run();
+    await db.prepare('insert into comments (post_id,parent_id,owner,name,body,avatar,anon,created_at) values (?,?,?,?,?,?,?,?)').bind(id,parentId,me,name,body,avatar,anon,jst()).run();
     return json({ok:true});
   }
 
@@ -208,8 +213,8 @@ export async function onRequestPost({request,env}){
 
   if(d.action==='rename'){
     await db.batch([
-      db.prepare('update posts set name=?, avatar=? where owner=?').bind(name,avatar,me),
-      db.prepare('update comments set name=?, avatar=? where owner=?').bind(name,avatar,me)
+      db.prepare('update posts set name=?, avatar=? where owner=? and coalesce(anon,0)=0').bind(realName,realAvatar,me),
+      db.prepare('update comments set name=?, avatar=? where owner=? and coalesce(anon,0)=0').bind(realName,realAvatar,me)
     ]);
     return json({ok:true});
   }
