@@ -39,6 +39,7 @@ img.av{object-fit:cover;background:var(--hover)}
 .btn:hover{filter:brightness(1.1)}
 .btn:disabled{opacity:.45;cursor:default;filter:none}
 .btn.small{padding:6px 14px;font-size:13px}
+#postBtn{padding:6px 16px;font-size:14px}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
 .btn.ghost:hover{background:var(--hover);filter:none}
 .card{display:flex;gap:14px;padding:18px 20px;border-bottom:1px solid var(--rule)}
@@ -87,7 +88,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg .foot{display:flex;justify-content:flex-end;gap:8px}
 .dlg .av.big{width:64px;height:64px;font-size:26px;border-radius:50%}
 .profile-row{display:flex;align-items:center;gap:12px}
-.dlg label.anon-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--rule);border-radius:4px;padding:12px;cursor:pointer;margin-bottom:0}
+.dlg label.anon-row{display:flex;align-items:center;justify-content:flex-start;gap:10px;border:1px solid var(--rule);border-radius:4px;padding:12px;cursor:pointer;margin-bottom:0}
 .anon-row .txt{flex:1;min-width:0}
 .dlg .anon-row input{position:absolute;opacity:0;width:0;height:0;padding:0;margin:0;border:none;pointer-events:none}
 .anon-row .switch{display:block;position:relative;width:44px;height:24px;border-radius:999px;background:#cccccc;transition:background .2s;flex:none}
@@ -98,6 +99,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .anon-row .t{font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}
 .anon-row .d{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .admin-badge{font-family:inherit;font-size:12px;font-weight:700;color:var(--shu);border:1px solid var(--shu);border-radius:4px;padding:1px 7px}
+.confirm-body{white-space:pre-wrap;word-break:break-word;font-size:15px;border:1px solid var(--rule);border-radius:4px;padding:12px;background:var(--panel)}
+.confirm-body:empty{display:none}
+.confirm-img{max-width:100%;border-radius:4px}
+.confirm-img[hidden]{display:none}
+.confirm-head{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:4px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){.toast,.anon-row .switch,.anon-row .switch::after{transition:none}}
@@ -160,7 +166,7 @@ header h1{font-size:17px;white-space:nowrap}
 <input id="nameInput" maxlength="20" placeholder="匿名">
 <p class="hint">変更すると、これまでの自分の投稿とコメントの名前も書き換わります。匿名モードで投稿したものは書き換わりません。</p>
 </div>
-<label class="anon-row"><span class="txt"><span class="t">匿名モード</span><br><span class="d">オンの間は、投稿・コメント・返信が「匿名」で表示されます。</span></span><input type="checkbox" id="anonMode" role="switch"><span class="switch" aria-hidden="true"></span></label>
+<label class="anon-row"><input type="checkbox" id="anonMode" role="switch"><span class="switch" aria-hidden="true"></span><span class="txt"><span class="t">匿名モード</span><br><span class="d">オンの間は、投稿・コメント・返信が「匿名」で表示されます。</span></span></label>
 <div class="sec">
 <div>
 <label for="codeShow">引き継ぎコード(他人に教えない)</label>
@@ -183,6 +189,16 @@ header h1{font-size:17px;white-space:nowrap}
 </div>
 </div>
 <div class="foot"><button class="btn ghost small" id="dlgClose">閉じる</button><button class="btn small" id="dlgSave">保存</button></div>
+</div>
+</dialog>
+
+<dialog id="confirmDlg">
+<div class="dlg">
+<h2>この内容で投稿しますか?</h2>
+<div class="confirm-head"><span class="av s" id="confirmAv"></span><span id="confirmName"></span></div>
+<div class="confirm-body" id="confirmBody"></div>
+<img class="confirm-img" id="confirmImg" alt="" hidden>
+<div class="foot"><button class="btn ghost small" id="confirmCancel">キャンセル</button><button class="btn small" id="confirmPost">投稿する</button></div>
 </div>
 </dialog>
 
@@ -257,6 +273,11 @@ async function send(body){
     const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({},body,{key:key(),name:getName(),avatar:getAvatar(),anon:isAnon(),admin_token:adminToken()}))});
     return r;
   }catch(e){return {ok:false}}
+}
+
+async function errText(r,fallback){
+  try{const d=await r.clone().json();if(d&&d.message)return d.message}catch(e){}
+  return fallback;
 }
 
 async function load(){
@@ -356,7 +377,7 @@ list.addEventListener('click',async e=>{
     const v=cardEl.querySelector('.edit-area').value.trim();
     if(!v&&!p.image){toast('本文を入力してください');return}
     const r=await send({action:'edit',id,body:v});
-    if(r.ok){S.editing=null;toast('保存しました')}else toast('保存に失敗しました');
+    if(r.ok){S.editing=null;toast('保存しました')}else toast(await errText(r,'保存に失敗しました'));
     load();
     return;
   }
@@ -373,7 +394,7 @@ list.addEventListener('click',async e=>{
     if(!v){toast('コメントを入力してください');return}
     b.disabled=true;
     const r=await send({action:'comment',id,body:v});
-    if(r.ok){S.drafts[id]=''}else toast('コメントに失敗しました');
+    if(r.ok){S.drafts[id]=''}else toast(await errText(r,'コメントに失敗しました'));
     await load();
     const again=list.querySelector('[data-draft="'+id+'"]');
     if(again)again.focus();
@@ -393,7 +414,7 @@ list.addEventListener('click',async e=>{
     if(!v){toast('返信を入力してください');return}
     b.disabled=true;
     const r=await send({action:'comment',id,parent_id:cid,body:v});
-    if(r.ok){S.rdrafts[cid]='';S.openCm.add(cid)}else toast('返信に失敗しました');
+    if(r.ok){S.rdrafts[cid]='';S.openCm.add(cid)}else toast(await errText(r,'返信に失敗しました'));
     await load();
     return;
   }
@@ -472,14 +493,29 @@ function shrink(file){
   });
 }
 
-$('#postBtn').onclick=async()=>{
+const confirmDlg=$('#confirmDlg');
+$('#postBtn').onclick=()=>{
   const v=text.value.trim();
   if(!v&&!S.image){toast('本文か画像を入れてください');return}
-  const btn=$('#postBtn');
+  const anon=isAnon();
+  const n=anon?'匿名':getName();
+  paintAvatarEl($('#confirmAv'),n,anon?'':getAvatar());
+  $('#confirmName').textContent=n;
+  $('#confirmBody').textContent=v;
+  const img=$('#confirmImg');
+  img.hidden=!S.image;
+  img.src=S.image||'';
+  confirmDlg.showModal();
+};
+$('#confirmCancel').onclick=()=>confirmDlg.close();
+$('#confirmPost').onclick=async()=>{
+  const v=text.value.trim();
+  const btn=$('#confirmPost');
   btn.disabled=true;
   const r=await send({action:'post',body:v,image:S.image});
   btn.disabled=false;
   if(r.ok){
+    confirmDlg.close();
     text.value='';
     localStorage.removeItem('draft');
     updateCount();
@@ -487,7 +523,7 @@ $('#postBtn').onclick=async()=>{
     $('#file').value='';
     load();
   }else{
-    toast('投稿に失敗しました');
+    toast(await errText(r,'投稿に失敗しました'));
   }
 };
 
@@ -550,7 +586,7 @@ $('#dlgSave').onclick=async()=>{
   paintMe();
   dlg.close();
   const r=await send({action:'rename'});
-  if(r.ok)toast('保存しました');else toast('名前の反映に失敗しました');
+  if(r.ok)toast('保存しました');else toast(await errText(r,'名前の反映に失敗しました'));
   load();
 };
 

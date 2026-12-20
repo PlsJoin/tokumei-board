@@ -1,4 +1,28 @@
 const ADMIN_HASH='ca88c894883c96f943198401418d626381a9baa04b0a3dc359ec31419840fa42';
+const NG_WORDS=[
+  '死ね','しね','殺す','殺してやる','ころす','自殺しろ','消えろ','うざい死ね',
+  'きちがい','気違い','キチガイ','部落','穢多','えた','非人','朝鮮人','支那人','黒んぼ','ニガー',
+  'ちんこ','まんこ','おっぱい','セックス','エッチしよう','援交','売春','風俗嬢',
+  '住所晒す','個人情報晒す','晒してやる','特定してやる','爆破予告','爆弾作る','テロ起こす'
+];
+const NG_PATTERNS=[
+  /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
+  /0\d{1,4}[-\s]?\d{1,4}[-\s]?\d{3,4}/
+];
+function ngCheck(text){
+  const t=String(text||'');
+  if(!t)return false;
+  for(const re of NG_PATTERNS){if(re.test(t))return true}
+  const urls=t.match(/https?:\/\//gi);
+  if(urls&&urls.length>=3)return true;
+  const norm=t.normalize('NFKC').toLowerCase().replace(/[\s　・.,、。!！?？\-ー_]/g,'');
+  for(const w of NG_WORDS){
+    const nw=w.normalize('NFKC').toLowerCase().replace(/[\s　・.,、。!！?？\-ー_]/g,'');
+    if(nw&&norm.includes(nw))return true;
+  }
+  return false;
+}
+function ngError(){return json({error:'ngword',message:'NGワードが含まれているため投稿できません'},400)}
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json','cache-control':'no-store'}});
 
 async function hash(k){
@@ -138,6 +162,7 @@ export async function onRequestPost({request,env}){
   const avatar=anon?'':String(d.avatar||'');
   const realName=String(d.name||'').trim().slice(0,20)||'匿名';
   const realAvatar=String(d.avatar||'');
+  if(!anon&&ngCheck(realName))return ngError();
   if(realAvatar&&(!realAvatar.startsWith('data:image/')||realAvatar.length>80000))return json({error:'avatar'},400);
   const id=Number(d.id);
   const db=env.DB;
@@ -147,6 +172,7 @@ export async function onRequestPost({request,env}){
     const body=String(d.body||'').trim().slice(0,500);
     const image=String(d.image||'');
     if(!body&&!image)return json({error:'empty'},400);
+    if(ngCheck(body))return ngError();
     if(image&&(!image.startsWith('data:image/')||image.length>1500000))return json({error:'image'},400);
     await db.prepare('insert into posts (owner,name,body,image,avatar,anon,likes,created_at) values (?,?,?,?,?,?,0,?)').bind(me,name,body,image,avatar,anon,jst()).run();
     return json({ok:true});
@@ -157,6 +183,7 @@ export async function onRequestPost({request,env}){
     const row=await db.prepare('select image from posts where id=? and owner=?').bind(id,me).first();
     if(!row)return json({error:'forbidden'},403);
     if(!body&&!row.image)return json({error:'empty'},400);
+    if(ngCheck(body))return ngError();
     await db.prepare('update posts set body=? where id=? and owner=?').bind(body,id,me).run();
     return json({ok:true});
   }
@@ -191,6 +218,7 @@ export async function onRequestPost({request,env}){
   if(d.action==='comment'){
     const body=String(d.body||'').trim().slice(0,300);
     if(!body)return json({error:'empty'},400);
+    if(ngCheck(body))return ngError();
     const row=await db.prepare('select id from posts where id=?').bind(id).first();
     if(!row)return json({error:'notfound'},404);
     const parentId=d.parent_id==null?null:Number(d.parent_id);
@@ -212,6 +240,7 @@ export async function onRequestPost({request,env}){
   }
 
   if(d.action==='rename'){
+    if(ngCheck(realName))return ngError();
     await db.batch([
       db.prepare('update posts set name=?, avatar=? where owner=? and coalesce(anon,0)=0').bind(realName,realAvatar,me),
       db.prepare('update comments set name=?, avatar=? where owner=? and coalesce(anon,0)=0').bind(realName,realAvatar,me)
