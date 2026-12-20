@@ -306,12 +306,15 @@ function fmtTime(v){
   return y+'/'+mo+'/'+d+' '+hm;
 }
 
+let cachedKey='';
 function key(){
+  if(cachedKey)return cachedKey;
   let k=localStorage.getItem('ownerKey');
   if(!k||k.length<16){
     k=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
     localStorage.setItem('ownerKey',k);
   }
+  cachedKey=k;
   return k;
 }
 function getName(){return (localStorage.getItem('name')||'').trim()||'匿名'}
@@ -353,7 +356,8 @@ function toast(t){
 
 async function send(body){
   try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({key:key(),name:getName(),avatar:getAvatar(),bio:getBio(),anon:isAnon(),admin_token:adminToken()},body))});
+    const prof=['post','comment','rename','set_anon'].includes(body.action)?{name:getName(),avatar:getAvatar(),bio:getBio(),anon:isAnon()}:{};
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({key:key(),admin_token:adminToken()},prof,body))});
     return r;
   }catch(e){return {ok:false}}
 }
@@ -363,11 +367,14 @@ async function errText(r,fallback){
   return fallback;
 }
 
+let loadSeq=0;
 async function load(){
+  const seq=++loadSeq;
   try{
     const r=await fetch(API,{headers:{'x-owner-key':key(),'x-admin-token':adminToken()}});
     if(!r.ok){toast('読み込みに失敗しました');return}
     const data=await r.json();
+    if(seq!==loadSeq)return;
     if(Array.isArray(data)){S.posts=data;S.admin=false}else{S.posts=data.posts||[];S.admin=!!data.admin}
     if(!Array.isArray(data)&&data.me_profile){
       const mp=data.me_profile;
@@ -395,7 +402,7 @@ function commentHtml(c,postId){
   const n=countReplies(c);
   const open=S.openCm.has(c.id);
   const d=S.rdrafts[c.id]||'';
-  let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><button type="button" class="name-btn" data-act="profile" data-cid="'+c.id+'">'+esc(c.name)+'</button><span class="t">'+esc(fmtTime(c.created_at))+'</span>'+
+  let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><button type="button" class="name-btn" data-act="profile" data-cid="'+c.id+'">'+esc(c.name)+'</button><span class="t">'+esc(fmtTime(c.created_at))+(c.edited?' 編集済み':'')+'</span>'+
     ((c.mine||S.admin)?'<span class="own"><button class="d" data-act="delcm" data-cid="'+c.id+'">削除</button></span>':'')+
     '</div><div class="body">'+esc(c.body)+'</div>'+
     '<button class="cm-toggle" data-act="togglecm" data-cid="'+c.id+'">返信 '+n+'件</button>';
@@ -421,7 +428,7 @@ function card(p){
     ?'<textarea class="edit-area" maxlength="500">'+esc(p.body)+'</textarea><div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div>'
     :(p.body?'<div class="body">'+esc(p.body)+'</div>':'');
   return '<article class="card" data-id="'+p.id+'">'+avatar(p.name,false,p.avatar)+'<div class="main">'+
-    '<div class="head"><button type="button" class="name-btn" data-act="profile">'+esc(p.name)+'</button><span class="t">'+esc(fmtTime(p.created_at))+'</span>'+own+'</div>'+
+    '<div class="head"><button type="button" class="name-btn" data-act="profile">'+esc(p.name)+'</button><span class="t">'+esc(fmtTime(p.created_at))+(p.edited?' 編集済み':'')+'</span>'+own+'</div>'+
     body+
     (p.image?'<img class="pic" src="'+esc(p.image)+'" alt="添付画像" data-act="zoom">':'')+
     '<div class="bar">'+
@@ -664,7 +671,7 @@ $('#codeClose').onclick=()=>$('#codeDlg').close();
 $('#codeUseBtn').onclick=async()=>{
   const code=$('#codeIn').value.trim();
   if(code.length<16){toast('引き継ぎコードが短すぎます');return}
-  localStorage.setItem('ownerKey',code);
+  localStorage.setItem('ownerKey',code);cachedKey=code;
   $('#codeDlg').close();
   toast('引き継ぎコードを使いました');
   load();

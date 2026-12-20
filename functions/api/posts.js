@@ -47,9 +47,9 @@ function jst(){
 
 async function ensure(db){
   await db.prepare("create table if not exists posts (id integer primary key autoincrement, owner text, name text, body text, image text, likes integer default 0, created_at text)").run();
-  for(const c of ["owner text","name text","image text","avatar text","anon integer default 0"]){try{await db.prepare("alter table posts add column "+c).run()}catch(e){}}
+  for(const c of ["owner text","name text","image text","avatar text","anon integer default 0","edited_at text"]){try{await db.prepare("alter table posts add column "+c).run()}catch(e){}}
   await db.prepare("create table if not exists comments (id integer primary key autoincrement, post_id integer not null, owner text, name text, body text, created_at text)").run();
-  for(const c of ["parent_id integer","avatar text","anon integer default 0"]){try{await db.prepare("alter table comments add column "+c).run()}catch(e){}}
+  for(const c of ["parent_id integer","avatar text","anon integer default 0","edited_at text"]){try{await db.prepare("alter table comments add column "+c).run()}catch(e){}}
   await db.prepare("create table if not exists sessions (token_hash text primary key, expires_at integer not null)").run();
   await db.prepare("create table if not exists login_fails (id integer primary key autoincrement, ip text, at integer not null)").run();
   await db.prepare("create table if not exists likes (post_id integer not null, owner text not null, primary key (post_id, owner))").run();
@@ -82,11 +82,11 @@ export async function onRequestGet({request,env}){
   const admin=await isAdmin(request,env);
   const k=request.headers.get('x-owner-key')||'';
   const me=k.length>=16?await hash(k):'';
-  const posts=(await env.DB.prepare('select id,owner,name,body,image,avatar,anon,likes,created_at from posts order by id desc limit 100').all()).results;
+  const posts=(await env.DB.prepare('select id,owner,name,body,image,avatar,anon,likes,created_at,edited_at from posts order by id desc limit 100').all()).results;
   const ids=posts.map(p=>p.id);
   let comments=[];
   if(ids.length){
-    comments=(await env.DB.prepare('select id,post_id,parent_id,owner,name,body,avatar,anon,created_at from comments where post_id in ('+ids.map(()=>'?').join(',')+') order by id asc').bind(...ids).all()).results;
+    comments=(await env.DB.prepare('select id,post_id,parent_id,owner,name,body,avatar,anon,created_at,edited_at from comments where post_id in ('+ids.map(()=>'?').join(',')+') order by id asc').bind(...ids).all()).results;
   }
   const liked=me?new Set((await env.DB.prepare('select post_id from likes where owner=?').bind(me).all()).results.map(r=>r.post_id)):new Set();
   const owners=[...new Set([...posts.map(p=>p.owner),...comments.map(c=>c.owner)].filter(Boolean))];
@@ -115,6 +115,8 @@ export async function onRequestGet({request,env}){
       anon:d.anon,
       bio:d.bio,
       created_at:c.created_at,
+      edited:!!c.edited_at,
+      edited_at:c.edited_at||'',
       mine:!!me&&c.owner===me,
       replies:build(list,c.id)
     }});
@@ -133,6 +135,8 @@ export async function onRequestGet({request,env}){
       bio:d.bio,
       likes:p.likes||0,
       created_at:p.created_at,
+      edited:!!p.edited_at,
+      edited_at:p.edited_at||'',
       mine:!!me&&p.owner===me,
       liked:liked.has(p.id),
       comment_count:countAll(cs),
@@ -196,15 +200,18 @@ export async function onRequestPost({request,env}){
   const bio=String(d.bio||'').trim().slice(0,100);
   const name=realName;
   const avatar=realAvatar;
-  if(ngCheck(realName)||ngCheck(bio))return ngError();
-  if(realAvatar&&(!realAvatar.startsWith('data:image/')||realAvatar.length>80000))return json({error:'avatar'},400);
+  const syncsProfile=['post','comment','rename','set_anon'].includes(d.action);
+  if(syncsProfile&&(ngCheck(realName)||ngCheck(bio)))return ngError();
+  if(syncsProfile&&realAvatar&&(!realAvatar.startsWith('data:image/')||realAvatar.length>80000))return json({error:'avatar'},400);
   const id=Number(d.id);
   const db=env.DB;
   const recount=()=>db.prepare('update posts set likes=(select count(*) from likes where post_id=?) where id=?').bind(id,id);
   const syncProfile=()=>db.prepare('insert into profiles (owner,name,avatar,anon,bio) values (?,?,?,?,?) on conflict(owner) do update set name=excluded.name, avatar=excluded.avatar, anon=excluded.anon, bio=excluded.bio').bind(me,realName,realAvatar,anon,bio).run();
+  const ensureProfile=()=>db.prepare('insert into profiles (owner,name,avatar,anon,bio) values (?,?,?,?,?) on conflict(owner) do nothing').bind(me,realName,realAvatar,anon,bio).run();
+  const syncAnon=()=>db.prepare('insert into profiles (owner,name,avatar,anon,bio) values (?,?,?,?,?) on conflict(owner) do update set anon=excluded.anon').bind(me,realName,realAvatar,anon,bio).run();
 
   if(d.action==='set_anon'){
-    await syncProfile();
+    await syncAnon();
     return json({ok:true,anon:!!anon});
   }
 
@@ -214,7 +221,7 @@ export async function onRequestPost({request,env}){
     if(!body&&!image)return json({error:'empty'},400);
     if(ngCheck(body))return ngError();
     if(image&&(!image.startsWith('data:image/')||image.length>1500000))return json({error:'image'},400);
-    await syncProfile();
+    await ensureProfile();
     await db.prepare('insert into posts (owner,name,body,image,avatar,anon,likes,created_at) values (?,?,?,?,?,?,0,?)').bind(me,name,body,image,avatar,anon,jst()).run();
     return json({ok:true});
   }
@@ -225,7 +232,7 @@ export async function onRequestPost({request,env}){
     if(!row)return json({error:'forbidden'},403);
     if(!body&&!row.image)return json({error:'empty'},400);
     if(ngCheck(body))return ngError();
-    await db.prepare('update posts set body=? where id=? and owner=?').bind(body,id,me).run();
+    await db.prepare('update posts set body=?, edited_at=? where id=? and owner=?').bind(body,jst(),id,me).run();
     return json({ok:true});
   }
 
@@ -268,7 +275,7 @@ export async function onRequestPost({request,env}){
       const parent=await db.prepare('select id from comments where id=? and post_id=?').bind(parentId,id).first();
       if(!parent)return json({error:'parent'},404);
     }
-    await syncProfile();
+    await ensureProfile();
     await db.prepare('insert into comments (post_id,parent_id,owner,name,body,avatar,anon,created_at) values (?,?,?,?,?,?,?,?)').bind(id,parentId,me,name,body,avatar,anon,jst()).run();
     return json({ok:true});
   }
