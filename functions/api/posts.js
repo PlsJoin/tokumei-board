@@ -1,4 +1,4 @@
-const ADMIN_HASH='1985e457ffe5c49c5a8c818557d271f9617721154e01abfe4661ed8fc8aea258';
+const ADMIN_HASH='ca88c894883c96f943198401418d626381a9baa04b0a3dc359ec31419840fa42';
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json','cache-control':'no-store'}});
 
 async function hash(k){
