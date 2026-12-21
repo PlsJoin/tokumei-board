@@ -166,6 +166,15 @@ header h1{font-size:17px;white-space:nowrap}
 .toast{max-width:calc(100vw - 32px);text-align:center}
 .dlg{padding:18px}
 }
+.log-filters{display:grid;gap:8px;margin-bottom:12px}
+.log-filters .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.log-list{display:grid;gap:8px;max-height:55vh;overflow:auto}
+.log-item{border:1px solid var(--rule);border-radius:4px;padding:10px;font-size:13px}
+.log-item .lh{display:flex;gap:8px;flex-wrap:wrap;color:var(--sub);margin-bottom:4px}
+.log-item .lt{font-weight:700;color:var(--ink)}
+.log-item .lb{white-space:pre-wrap;word-break:break-word}
+.log-item .ld{color:var(--sub);white-space:pre-wrap;word-break:break-word;margin-top:4px}
+#logDlg{width:min(calc(100vw - 24px),560px)}
 </style>
 </head>
 <body>
@@ -183,6 +192,7 @@ header h1{font-size:17px;white-space:nowrap}
 <button type="button" class="menu-item" id="codeBtn"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 4l3 3M14 7l3 3"/></svg>引き継ぎコード</button>
 <label class="anon-row"><input type="checkbox" id="anonMode" role="switch"><span class="switch" aria-hidden="true"></span><span class="txt"><span class="t">匿名モード</span><br><span class="d">オンの間は「匿名」で表示されます。</span></span></label>
 <button type="button" class="menu-item" id="menuAdminBtn"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="menuAdminLabel">管理者ログイン</span></button>
+<button type="button" class="menu-item" id="menuLogBtn" hidden><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>管理者用</button>
 </div>
 </aside>
 
@@ -279,6 +289,20 @@ header h1{font-size:17px;white-space:nowrap}
 <div class="confirm-body" id="confirmBody"></div>
 <img class="confirm-img" id="confirmImg" alt="" hidden>
 <div class="foot"><button class="btn ghost small" id="confirmCancel">キャンセル</button><button class="btn small" id="confirmPost">投稿する</button></div>
+</div>
+</dialog>
+
+<dialog id="logDlg">
+<div class="dlg">
+<h2>管理者用ログ</h2>
+<div class="log-filters">
+<input id="logQ" placeholder="ユーザー名・本文で検索">
+<select id="logType"><option value="">すべての種類</option><option value="post">投稿</option><option value="edit">編集</option><option value="delete">削除</option><option value="comment">コメント</option><option value="reply">返信</option><option value="delcomment">コメント削除</option><option value="admin_delete_post">管理者削除（投稿）</option><option value="admin_delete_comment">管理者削除（コメント）</option></select>
+<div class="row2"><input id="logFrom" type="date" aria-label="開始日"><input id="logTo" type="date" aria-label="終了日"></div>
+<button type="button" class="btn small" id="logSearchBtn">絞り込む</button>
+</div>
+<div class="log-list" id="logList"></div>
+<div class="foot"><button type="button" class="btn ghost small" id="logClose">閉じる</button></div>
 </div>
 </dialog>
 
@@ -656,7 +680,22 @@ $('#confirmPost').onclick=async()=>{
 
 const dlg=$('#dlg');
 const menu=$('#menu');
-function openMenu(){$('#anonMode').checked=isAnon();paintMe();menu.classList.add('open');menu.setAttribute('aria-hidden','false');$('#overlay').classList.add('show');$('#menuBtn').setAttribute('aria-expanded','true');document.body.style.overflow='hidden'}
+function openMenu(){const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除（投稿）',admin_delete_comment:'管理者削除（コメント）'};
+async function loadLogs(){
+  const listEl=$('#logList');
+  listEl.innerHTML='<p class="hint">読み込み中</p>';
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logs',admin_token:adminToken(),q:$('#logQ').value.trim(),type:$('#logType').value,from:$('#logFrom').value,to:$('#logTo').value})});
+    if(!r.ok){listEl.innerHTML='<p class="hint">ログを取得できませんでした</p>';return}
+    const data=await r.json();
+    const logs=data.logs||[];
+    listEl.innerHTML=logs.length?logs.map(l=>'<div class="log-item"><div class="lh"><span class="lt">'+esc(LOG_LABELS[l.type]||l.type)+'</span><span>'+esc(l.created_at||'')+'</span><span>'+esc(l.anon?'匿名':(l.name||'匿名'))+'</span>'+(l.post_id?'<span>投稿ID '+l.post_id+'</span>':'')+(l.comment_id?'<span>コメントID '+l.comment_id+'</span>':'')+'</div><div class="lb">'+esc(l.body||'')+'</div>'+(l.detail?'<div class="ld">'+esc(l.detail)+'</div>':'')+'</div>').join(''):'<p class="hint">ログがありません</p>';
+  }catch(e){listEl.innerHTML='<p class="hint">ログを取得できませんでした</p>'}
+}
+$('#menuLogBtn').onclick=()=>{closeMenu();$('#logDlg').showModal();loadLogs()};
+$('#logSearchBtn').onclick=loadLogs;
+$('#logClose').onclick=()=>$('#logDlg').close();
+$('#anonMode').checked=isAnon();paintMe();menu.classList.add('open');menu.setAttribute('aria-hidden','false');$('#overlay').classList.add('show');$('#menuBtn').setAttribute('aria-expanded','true');document.body.style.overflow='hidden'}
 function closeMenu(){menu.classList.remove('open');menu.setAttribute('aria-hidden','true');$('#overlay').classList.remove('show');$('#menuBtn').setAttribute('aria-expanded','false');document.body.style.overflow=''}
 $('#menuBtn').onclick=openMenu;
 $('#menuClose').onclick=closeMenu;
@@ -747,6 +786,8 @@ function paintAdmin(){
   if(badge)badge.hidden=!inn;
   const mb=$('#menuAdminLabel');
   if(mb)mb.textContent=inn?'管理者ログアウト':'管理者ログイン';
+  const lb=$('#menuLogBtn');
+  if(lb)lb.hidden=!inn;
 }
 $('#adminLoginBtn').onclick=async()=>{
   const pw=$('#adminPw').value;
@@ -765,6 +806,21 @@ $('#adminLogoutBtn').onclick=async()=>{
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logout',admin_token:adminToken()})})}catch(e){}
   localStorage.removeItem('adminToken');S.admin=false;paintAdmin();$('#adminDlg').close();toast('ログアウトしました');load();
 };
+const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除（投稿）',admin_delete_comment:'管理者削除（コメント）'};
+async function loadLogs(){
+  const listEl=$('#logList');
+  listEl.innerHTML='<p class="hint">読み込み中</p>';
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logs',admin_token:adminToken(),q:$('#logQ').value.trim(),type:$('#logType').value,from:$('#logFrom').value,to:$('#logTo').value})});
+    if(!r.ok){listEl.innerHTML='<p class="hint">ログを取得できませんでした</p>';return}
+    const data=await r.json();
+    const logs=data.logs||[];
+    listEl.innerHTML=logs.length?logs.map(l=>'<div class="log-item"><div class="lh"><span class="lt">'+esc(LOG_LABELS[l.type]||l.type)+'</span><span>'+esc(l.created_at||'')+'</span><span>'+esc(l.anon?'匿名':(l.name||'匿名'))+'</span>'+(l.post_id?'<span>投稿ID '+l.post_id+'</span>':'')+(l.comment_id?'<span>コメントID '+l.comment_id+'</span>':'')+'</div><div class="lb">'+esc(l.body||'')+'</div>'+(l.detail?'<div class="ld">'+esc(l.detail)+'</div>':'')+'</div>').join(''):'<p class="hint">ログがありません</p>';
+  }catch(e){listEl.innerHTML='<p class="hint">ログを取得できませんでした</p>'}
+}
+$('#menuLogBtn').onclick=()=>{closeMenu();$('#logDlg').showModal();loadLogs()};
+$('#logSearchBtn').onclick=loadLogs;
+$('#logClose').onclick=()=>$('#logDlg').close();
 $('#anonMode').checked=isAnon();
 paintMe();
 if(text.value)setCompose(true);

@@ -45,6 +45,9 @@ function jst(){
   return new Date(Date.now()+9*3600*1000).toISOString().slice(0,16).replace('T',' ');
 }
 
+async function addLog(db,type,postId,commentId,owner,name,anon,body,detail,actorAdmin){
+  try{await db.prepare('insert into logs (type,post_id,comment_id,owner,name,anon,body,detail,actor_admin,created_at) values (?,?,?,?,?,?,?,?,?,?)').bind(type,postId||null,commentId||null,owner||'',name||'',anon?1:0,String(body||'').slice(0,1000),String(detail||'').slice(0,1000),actorAdmin?1:0,jst()).run()}catch(e){}
+}
 async function ensure(db){
   await db.prepare("create table if not exists posts (id integer primary key autoincrement, owner text, name text, body text, image text, likes integer default 0, created_at text)").run();
   for(const c of ["owner text","name text","image text","avatar text","anon integer default 0","edited_at text"]){try{await db.prepare("alter table posts add column "+c).run()}catch(e){}}
@@ -55,6 +58,7 @@ async function ensure(db){
   await db.prepare("create table if not exists likes (post_id integer not null, owner text not null, primary key (post_id, owner))").run();
   await db.prepare("create table if not exists profiles (owner text primary key, name text, avatar text, anon integer default 0, bio text)").run();
   try{await db.prepare("alter table profiles add column bio text").run()}catch(e){}
+  await db.prepare("create table if not exists logs (id integer primary key autoincrement, type text, post_id integer, comment_id integer, owner text, name text, anon integer default 0, body text, detail text, actor_admin integer default 0, created_at text)").run();
 }
 
 function safeEq(a,b){
@@ -176,17 +180,38 @@ export async function onRequestPost({request,env}){
     if(t){const th=await hash(t);await db0.prepare('delete from sessions where token_hash=?').bind(th).run();}
     return json({ok:true});
   }
+  if(d.action==='admin_logs'){
+    if(!(await isAdminBody(d,env))&&!(await isAdmin(request,env)))return json({error:'forbidden'},403);
+    const q=String(d.q||'').trim().slice(0,100);
+    const type=String(d.type||'').trim().slice(0,40);
+    const from=String(d.from||'').trim().slice(0,16);
+    const to=String(d.to||'').trim().slice(0,16);
+    const cond=[];const binds=[];
+    if(type){cond.push('type=?');binds.push(type)}
+    if(q){cond.push('(name like ? or body like ? or detail like ?)');binds.push('%'+q+'%','%'+q+'%','%'+q+'%')}
+    if(from){cond.push('created_at>=?');binds.push(from)}
+    if(to){cond.push('created_at<=?');binds.push(to.length===10?to+' 23:59':to)}
+    const where=cond.length?' where '+cond.join(' and '):'';
+    const rows=(await db0.prepare('select id,type,post_id,comment_id,name,anon,body,detail,actor_admin,created_at from logs'+where+' order by id desc limit 200').bind(...binds).all()).results;
+    return json({ok:true,logs:rows});
+  }
   if(d.action==='admin_delete_post'||d.action==='admin_delete_comment'){
     if(!(await isAdminBody(d,env))&&!(await isAdmin(request,env)))return json({error:'forbidden'},403);
     const aid=Number(d.id);
     if(!Number.isInteger(aid))return json({error:'id'},400);
     if(d.action==='admin_delete_post'){
+      const row=await db0.prepare('select id,owner,name,body,image,anon from posts where id=?').bind(aid).first();
+      const cs=(await db0.prepare('select id,owner,name,body,anon from comments where post_id=?').bind(aid).all()).results;
+      if(row)await addLog(db0,'admin_delete_post',aid,null,row.owner,row.name,row.anon,row.body,row.image?'画像あり':'',1);
+      for(const c of cs)await addLog(db0,'admin_delete_comment',aid,c.id,c.owner,c.name,c.anon,c.body,'投稿削除に伴う',1);
       await db0.batch([
         db0.prepare('delete from comments where post_id=?').bind(aid),
         db0.prepare('delete from likes where post_id=?').bind(aid),
         db0.prepare('delete from posts where id=?').bind(aid)
       ]);
     }else{
+      const cs=(await db0.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) select c.id,c.post_id,c.owner,c.name,c.body,c.anon from comments c where c.id in (select id from tree)').bind(aid).all()).results;
+      for(const c of cs)await addLog(db0,'admin_delete_comment',c.post_id,c.id,c.owner,c.name,c.anon,c.body,'',1);
       await db0.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) delete from comments where id in (select id from tree)').bind(aid).run();
     }
     return json({ok:true});
@@ -222,23 +247,28 @@ export async function onRequestPost({request,env}){
     if(ngCheck(body))return ngError();
     if(image&&(!image.startsWith('data:image/')||image.length>1500000))return json({error:'image'},400);
     await ensureProfile();
-    await db.prepare('insert into posts (owner,name,body,image,avatar,anon,likes,created_at) values (?,?,?,?,?,?,0,?)').bind(me,name,body,image,avatar,anon,jst()).run();
+    const ins=await db.prepare('insert into posts (owner,name,body,image,avatar,anon,likes,created_at) values (?,?,?,?,?,?,0,?) returning id').bind(me,name,body,image,avatar,anon,jst()).first();
+    await addLog(db,'post',ins?ins.id:null,null,me,name,anon,body,image?'画像あり':'',0);
     return json({ok:true});
   }
 
   if(d.action==='edit'){
     const body=String(d.body||'').trim().slice(0,500);
-    const row=await db.prepare('select image from posts where id=? and owner=?').bind(id,me).first();
+    const row=await db.prepare('select image,body,name,anon from posts where id=? and owner=?').bind(id,me).first();
     if(!row)return json({error:'forbidden'},403);
     if(!body&&!row.image)return json({error:'empty'},400);
     if(ngCheck(body))return ngError();
     await db.prepare('update posts set body=?, edited_at=? where id=? and owner=?').bind(body,jst(),id,me).run();
+    await addLog(db,'edit',id,null,me,row.name,row.anon,body,'変更前: '+(row.body||''),0);
     return json({ok:true});
   }
 
   if(d.action==='delete'){
-    const row=await db.prepare('select id from posts where id=? and owner=?').bind(id,me).first();
+    const row=await db.prepare('select id,owner,name,body,image,anon from posts where id=? and owner=?').bind(id,me).first();
     if(!row)return json({error:'forbidden'},403);
+    const dcs=(await db.prepare('select id,owner,name,body,anon from comments where post_id=?').bind(id).all()).results;
+    await addLog(db,'delete',id,null,me,row.name,row.anon,row.body,row.image?'画像あり':'',0);
+    for(const c of dcs)await addLog(db,'delcomment',id,c.id,c.owner,c.name,c.anon,c.body,'投稿削除に伴う',0);
     await db.batch([
       db.prepare('delete from comments where post_id=?').bind(id),
       db.prepare('delete from likes where post_id=?').bind(id),
@@ -276,13 +306,16 @@ export async function onRequestPost({request,env}){
       if(!parent)return json({error:'parent'},404);
     }
     await ensureProfile();
-    await db.prepare('insert into comments (post_id,parent_id,owner,name,body,avatar,anon,created_at) values (?,?,?,?,?,?,?,?)').bind(id,parentId,me,name,body,avatar,anon,jst()).run();
+    const cins=await db.prepare('insert into comments (post_id,parent_id,owner,name,body,avatar,anon,created_at) values (?,?,?,?,?,?,?,?) returning id').bind(id,parentId,me,name,body,avatar,anon,jst()).first();
+    await addLog(db,parentId?'reply':'comment',id,cins?cins.id:null,me,name,anon,body,parentId?'返信先コメントID '+parentId:'',0);
     return json({ok:true});
   }
 
   if(d.action==='delcomment'){
     const row=await db.prepare('select id from comments where id=? and owner=?').bind(id,me).first();
     if(row){
+      const cs=(await db.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) select c.id,c.post_id,c.owner,c.name,c.body,c.anon from comments c where c.id in (select id from tree)').bind(id).all()).results;
+      for(const c of cs)await addLog(db,'delcomment',c.post_id,c.id,c.owner,c.name,c.anon,c.body,'',0);
       await db.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) delete from comments where id in (select id from tree)').bind(id).run();
     }
     return json({ok:true});
