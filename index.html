@@ -8,12 +8,13 @@
 :root{--desk:#ffffff;--paper:#ffffff;--panel:#ffffff;--ink:#111111;--sub:#666666;--rule:#e0e0e0;--ai:#007aff;--ai-text:#ffffff;--shu:#c62828;--hover:#f5f5f5;--bar:#f2f2f2;--switch-off:#e9e9ea}
 @media (prefers-color-scheme:dark){:root{--desk:#111111;--paper:#111111;--panel:#1a1a1a;--ink:#eeeeee;--sub:#999999;--rule:#333333;--ai:#0a84ff;--ai-text:#ffffff;--shu:#ff6b60;--hover:#222222;--bar:#222222;--switch-off:#39393d}}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
+html,body{overflow-x:clip;overscroll-behavior-y:none}
 body{margin:0;background:var(--desk);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;line-height:1.6}
-main{width:100%;max-width:680px;margin:0 auto;min-height:100vh;background:var(--paper);border-left:1px solid var(--rule);border-right:1px solid var(--rule)}
+main{width:100%;max-width:680px;margin:0 auto;min-height:100svh;background:var(--paper);border-left:1px solid var(--rule);border-right:1px solid var(--rule)}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--ai);outline-offset:2px}
-header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;height:60px;padding:0 16px;background:var(--paper);border-bottom:1px solid var(--rule)}
+header{position:sticky;top:0;z-index:10;transform:translateZ(0);display:flex;align-items:center;gap:12px;height:60px;padding:0 16px;background:var(--paper);border-bottom:1px solid var(--rule)}
 header h1{display:flex;align-items:center;gap:10px;font-size:18px;margin:0;font-weight:700}
 .me{display:flex;align-items:center;gap:8px;border:1px solid var(--rule);background:var(--panel);border-radius:8px;padding:4px 12px 4px 4px;max-width:52%}
 .me:hover{background:var(--hover)}
@@ -21,7 +22,7 @@ header h1{display:flex;align-items:center;gap:10px;font-size:18px;margin:0;font-
 .av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px;user-select:none}
 .av.s{width:30px;height:30px;font-size:13px;border-radius:50%}
 img.av{object-fit:cover;background:var(--hover)}
-.compose-box{position:sticky;top:60px;z-index:9;border-bottom:1px solid var(--rule);background:var(--panel);max-height:calc(100dvh - 60px);overflow-y:auto}
+.compose-box{position:sticky;top:60px;z-index:9;border-bottom:1px solid var(--rule);background:var(--panel);max-height:calc(100svh - 60px);overflow-y:auto;transform:translateZ(0);overscroll-behavior:contain}
 .compose-head{width:100%;display:flex;align-items:center;gap:10px;border:none;background:var(--bar);padding:0 16px;min-height:52px;font-size:15px;font-weight:700;text-align:left;color:var(--ink)}
 .compose-head:hover{filter:brightness(.97)}
 .compose-head:active{filter:brightness(.94)}
@@ -63,7 +64,7 @@ img.av{object-fit:cover;background:var(--hover)}
 .own button:hover{background:var(--hover);color:var(--ink)}
 .own button.d:hover{color:var(--shu)}
 .body{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:15px;line-height:1.85;margin-top:4px}
-.pic{display:block;margin-top:12px;max-width:100%;max-height:420px;border-radius:4px;border:1px solid var(--rule);cursor:zoom-in;object-fit:cover}
+.pic{display:block;margin-top:12px;max-width:100%;width:auto;height:auto;max-height:420px;border-radius:4px;border:1px solid var(--rule);cursor:zoom-in;object-fit:cover;background:var(--hover)}
 .edit-area{width:100%;margin-top:6px;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;line-height:1.7;padding:10px 12px;resize:vertical;min-height:84px}
 .row{display:flex;gap:8px;margin-top:8px}
 .bar{display:flex;gap:8px;margin-top:8px;margin-left:-8px}
@@ -88,7 +89,7 @@ img.av{object-fit:cover;background:var(--hover)}
 .empty{padding:56px 20px;text-align:center;color:var(--sub);font-size:14px}
 .lightbox{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:16px}
 .lightbox img{max-width:100%;max-height:100%;border-radius:4px}
-dialog{border:1px solid var(--rule);border-radius:8px;background:var(--paper);color:var(--ink);padding:0;width:min(calc(100vw - 24px),440px);max-height:calc(100dvh - 24px);overflow-y:auto}
+dialog{border:1px solid var(--rule);border-radius:8px;background:var(--paper);color:var(--ink);padding:0;width:min(calc(100vw - 24px),440px);max-height:calc(100svh - 24px);overflow-y:auto;overscroll-behavior:contain}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg{padding:22px;display:flex;flex-direction:column;gap:16px}
 .dlg h2{margin:0;font-size:18px}
@@ -130,8 +131,8 @@ label.anon-row{display:flex;align-items:center;justify-content:flex-start;gap:10
 .menu-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
 .overlay.show{opacity:1;pointer-events:auto}
-.sidebar{position:fixed;top:0;left:0;bottom:0;width:min(300px,85vw);background:var(--paper);z-index:41;transform:translateX(-100%);transition:transform .25s ease;display:flex;flex-direction:column;box-shadow:2px 0 16px rgba(0,0,0,.15);overflow-y:auto}
-.sidebar.open{transform:translateX(0)}
+.sidebar{position:fixed;top:0;left:0;bottom:0;width:min(300px,85vw);background:var(--paper);z-index:41;transform:translateX(-105%);visibility:hidden;transition:transform .25s ease,visibility 0s linear .25s;will-change:transform;display:flex;flex-direction:column;box-shadow:2px 0 16px rgba(0,0,0,.15);overflow-y:auto}
+.sidebar.open{transform:translateX(0);visibility:visible;transition:transform .25s ease}
 .side-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--rule)}
 .side-head .t{font-size:16px;font-weight:700}
 .side-close{width:40px;height:40px;border:none;border-radius:8px;background:transparent;display:flex;align-items:center;justify-content:center}
@@ -166,15 +167,77 @@ header h1{font-size:17px;white-space:nowrap}
 .toast{max-width:calc(100vw - 32px);text-align:center}
 .dlg{padding:18px}
 }
-.log-filters{display:grid;gap:8px;margin-bottom:12px}
-.log-filters .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.log-list{display:grid;gap:8px;max-height:55vh;overflow:auto}
-.log-item{border:1px solid var(--rule);border-radius:4px;padding:10px;font-size:13px}
-.log-item .lh{display:flex;gap:8px;flex-wrap:wrap;color:var(--sub);margin-bottom:4px}
-.log-item .lt{font-weight:700;color:var(--ink)}
-.log-item .lb{white-space:pre-wrap;word-break:break-word}
-.log-item .ld{color:var(--sub);white-space:pre-wrap;word-break:break-word;margin-top:4px}
-#logDlg{width:min(calc(100vw - 24px),560px)}
+#logDlg{--lg-bg:#0e1218;--lg-panel:#151b23;--lg-panel2:#1a222d;--lg-line:#26313f;--lg-ink:#e8eef4;--lg-sub:#8b99a8;--lg-blue:#3b9eff;--lg-green:#3fb97f;--lg-amber:#e0a83c;--lg-red:#f0564f;--lg-teal:#2bb3a3;--lg-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;width:min(100vw,720px);height:min(100svh,900px);max-height:100svh;border:none;border-radius:0;background:var(--lg-bg);color:var(--lg-ink);padding:0;overflow:hidden}
+@media (min-width:721px){#logDlg{border:1px solid var(--lg-line);border-radius:12px;height:min(calc(100svh - 48px),900px)}}
+#logDlg::backdrop{background:rgba(4,8,14,.72)}
+.log-wrap{display:flex;flex-direction:column;height:100%;min-height:0}
+.log-head{flex:none;display:flex;align-items:center;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--lg-line);background:var(--lg-bg)}
+.log-head .mark{width:34px;height:34px;flex:none;border:1px solid var(--lg-line);border-radius:8px;background:var(--lg-panel2);display:flex;align-items:center;justify-content:center;color:var(--lg-blue)}
+.log-head .mark svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.log-head .ttl{flex:1;min-width:0}
+.log-head .ttl .en{font-family:var(--lg-mono);font-size:10px;letter-spacing:.28em;color:var(--lg-blue);font-weight:700}
+.log-head h2{margin:0;font-size:18px;line-height:1.3}
+.log-count{font-family:var(--lg-mono);font-size:12px;color:var(--lg-sub);white-space:nowrap}
+.log-x{width:40px;height:40px;flex:none;border:1px solid var(--lg-line);border-radius:8px;background:transparent;color:var(--lg-sub);display:flex;align-items:center;justify-content:center}
+.log-x:hover{color:var(--lg-ink);background:var(--lg-panel2)}
+.log-x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.log-tools{flex:none;padding:12px 18px;border-bottom:1px solid var(--lg-line);background:var(--lg-bg);display:flex;flex-direction:column;gap:10px}
+.log-search{position:relative}
+.log-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;fill:none;stroke:var(--lg-sub);stroke-width:1.8;stroke-linecap:round;pointer-events:none}
+.log-search input{width:100%;border:1px solid var(--lg-line);border-radius:8px;background:var(--lg-panel);color:var(--lg-ink);font:inherit;font-size:16px;padding:11px 40px 11px 38px;min-height:46px}
+.log-search input::placeholder{color:var(--lg-sub)}
+.log-search input:focus{outline:none;border-color:var(--lg-blue)}
+.log-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;border-radius:6px;background:transparent;color:var(--lg-sub);font-size:16px;display:none;align-items:center;justify-content:center}
+.log-clear.show{display:flex}
+.log-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.log-tabs::-webkit-scrollbar{display:none}
+.log-tab{flex:none;border:1px solid var(--lg-line);border-radius:999px;background:transparent;color:var(--lg-sub);font-size:13px;font-weight:700;padding:7px 14px;min-height:36px}
+.log-tab:hover{color:var(--lg-ink)}
+.log-tab.on{background:var(--lg-blue);border-color:var(--lg-blue);color:#ffffff}
+.log-dates{display:flex;align-items:center;gap:8px}
+.log-dates label{font-size:12px;color:var(--lg-sub);flex:none}
+.log-dates input{flex:1;min-width:0;border:1px solid var(--lg-line);border-radius:8px;background:var(--lg-panel);color:var(--lg-ink);color-scheme:dark;font:inherit;font-size:14px;padding:8px 10px;min-height:40px}
+.log-dates input:focus{outline:none;border-color:var(--lg-blue)}
+.log-dates .sep{color:var(--lg-sub);flex:none}
+.log-reset{flex:none;border:1px solid var(--lg-line);border-radius:8px;background:transparent;color:var(--lg-sub);font-size:13px;font-weight:700;padding:8px 12px;min-height:40px}
+.log-reset:hover{color:var(--lg-ink);background:var(--lg-panel2)}
+.log-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 18px 18px}
+.log-item{padding:14px 2px 14px 14px;border-bottom:1px solid var(--lg-line);border-left:3px solid var(--lg-line);margin-left:-3px}
+.log-item:last-child{border-bottom:none}
+.log-item.t-post{border-left-color:var(--lg-blue)}
+.log-item.t-edit{border-left-color:var(--lg-amber)}
+.log-item.t-delete,.log-item.t-delcomment,.log-item.t-admin{border-left-color:var(--lg-red)}
+.log-item.t-comment{border-left-color:var(--lg-green)}
+.log-item.t-reply{border-left-color:var(--lg-teal)}
+.log-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.log-badge{font-family:var(--lg-mono);font-size:11px;font-weight:700;letter-spacing:.06em;padding:2px 8px;border-radius:4px;border:1px solid var(--lg-line);color:var(--lg-sub);background:var(--lg-panel2);white-space:nowrap}
+.t-post .log-badge{color:var(--lg-blue);border-color:rgba(59,158,255,.45)}
+.t-edit .log-badge{color:var(--lg-amber);border-color:rgba(224,168,60,.45)}
+.t-delete .log-badge,.t-delcomment .log-badge,.t-admin .log-badge{color:var(--lg-red);border-color:rgba(240,86,79,.45)}
+.t-comment .log-badge{color:var(--lg-green);border-color:rgba(63,185,127,.45)}
+.t-reply .log-badge{color:var(--lg-teal);border-color:rgba(43,179,163,.45)}
+.log-name{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.log-anon{font-size:11px;color:var(--lg-sub);border:1px solid var(--lg-line);border-radius:4px;padding:1px 6px}
+.log-time{margin-left:auto;font-family:var(--lg-mono);font-size:12px;color:var(--lg-sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+.log-ids{font-family:var(--lg-mono);font-size:11px;color:var(--lg-sub);margin-bottom:6px}
+.log-body{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:14px;line-height:1.75}
+.log-body:empty{display:none}
+.log-diff{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.log-diff .box{border:1px solid var(--lg-line);border-radius:6px;padding:8px 10px;background:var(--lg-panel)}
+.log-diff .cap{font-family:var(--lg-mono);font-size:10px;letter-spacing:.18em;color:var(--lg-sub);margin-bottom:3px}
+.log-diff .before .txt{color:var(--lg-sub);text-decoration:line-through;text-decoration-color:rgba(240,86,79,.6)}
+.log-diff .txt{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:14px;line-height:1.7}
+.log-note{font-size:12px;color:var(--lg-sub);margin-top:6px}
+.log-state{padding:48px 16px;text-align:center;color:var(--lg-sub);font-size:14px}
+.log-more{display:block;width:100%;margin:14px 0 4px;border:1px solid var(--lg-line);border-radius:8px;background:var(--lg-panel2);color:var(--lg-ink);font-size:14px;font-weight:700;padding:12px;min-height:48px}
+.log-more:hover{border-color:var(--lg-blue);color:var(--lg-blue)}
+.log-more:disabled{opacity:.5}
+@media (max-width:700px){
+.log-head{padding:14px 14px 10px}
+.log-tools{padding:10px 14px}
+.log-list{padding:4px 14px 16px}
+.log-dates label{display:none}
+}
 </style>
 </head>
 <body>
@@ -293,16 +356,22 @@ header h1{font-size:17px;white-space:nowrap}
 </dialog>
 
 <dialog id="logDlg">
-<div class="dlg">
-<h2>管理者用ログ</h2>
-<div class="log-filters">
-<input id="logQ" placeholder="ユーザー名・本文で検索">
-<select id="logType"><option value="">すべての種類</option><option value="post">投稿</option><option value="edit">編集</option><option value="delete">削除</option><option value="comment">コメント</option><option value="reply">返信</option><option value="delcomment">コメント削除</option><option value="admin_delete_post">管理者削除（投稿）</option><option value="admin_delete_comment">管理者削除（コメント）</option></select>
-<div class="row2"><input id="logFrom" type="date" aria-label="開始日"><input id="logTo" type="date" aria-label="終了日"></div>
-<button type="button" class="btn small" id="logSearchBtn">絞り込む</button>
+<div class="log-wrap">
+<div class="log-head"><span class="mark"><svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg></span><div class="ttl"><div class="en">ADMIN LOG</div><h2>管理者用ログ</h2></div><span class="log-count" id="logCount"></span><button type="button" class="log-x" id="logClose" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="log-tools">
+<div class="log-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="logQ" placeholder="ユーザー名・本文で検索" autocomplete="off"><button type="button" class="log-clear" id="logQClear" aria-label="検索を消す">×</button></div>
+<div class="log-tabs" id="logTabs" role="tablist">
+<button type="button" class="log-tab on" data-types="">全部</button>
+<button type="button" class="log-tab" data-types="post">投稿</button>
+<button type="button" class="log-tab" data-types="edit">編集</button>
+<button type="button" class="log-tab" data-types="delete,delcomment">削除</button>
+<button type="button" class="log-tab" data-types="comment">コメント</button>
+<button type="button" class="log-tab" data-types="reply">返信</button>
+<button type="button" class="log-tab" data-types="admin_delete_post,admin_delete_comment">管理者削除</button>
+</div>
+<div class="log-dates"><label for="logFrom">期間</label><input id="logFrom" type="date" aria-label="開始日"><span class="sep">〜</span><input id="logTo" type="date" aria-label="終了日"><button type="button" class="log-reset" id="logReset">リセット</button></div>
 </div>
 <div class="log-list" id="logList"></div>
-<div class="foot"><button type="button" class="btn ghost small" id="logClose">閉じる</button></div>
 </div>
 </dialog>
 
@@ -680,22 +749,7 @@ $('#confirmPost').onclick=async()=>{
 
 const dlg=$('#dlg');
 const menu=$('#menu');
-function openMenu(){const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除（投稿）',admin_delete_comment:'管理者削除（コメント）'};
-async function loadLogs(){
-  const listEl=$('#logList');
-  listEl.innerHTML='<p class="hint">読み込み中</p>';
-  try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logs',admin_token:adminToken(),q:$('#logQ').value.trim(),type:$('#logType').value,from:$('#logFrom').value,to:$('#logTo').value})});
-    if(!r.ok){listEl.innerHTML='<p class="hint">ログを取得できませんでした</p>';return}
-    const data=await r.json();
-    const logs=data.logs||[];
-    listEl.innerHTML=logs.length?logs.map(l=>'<div class="log-item"><div class="lh"><span class="lt">'+esc(LOG_LABELS[l.type]||l.type)+'</span><span>'+esc(l.created_at||'')+'</span><span>'+esc(l.anon?'匿名':(l.name||'匿名'))+'</span>'+(l.post_id?'<span>投稿ID '+l.post_id+'</span>':'')+(l.comment_id?'<span>コメントID '+l.comment_id+'</span>':'')+'</div><div class="lb">'+esc(l.body||'')+'</div>'+(l.detail?'<div class="ld">'+esc(l.detail)+'</div>':'')+'</div>').join(''):'<p class="hint">ログがありません</p>';
-  }catch(e){listEl.innerHTML='<p class="hint">ログを取得できませんでした</p>'}
-}
-$('#menuLogBtn').onclick=()=>{closeMenu();$('#logDlg').showModal();loadLogs()};
-$('#logSearchBtn').onclick=loadLogs;
-$('#logClose').onclick=()=>$('#logDlg').close();
-$('#anonMode').checked=isAnon();paintMe();menu.classList.add('open');menu.setAttribute('aria-hidden','false');$('#overlay').classList.add('show');$('#menuBtn').setAttribute('aria-expanded','true');document.body.style.overflow='hidden'}
+function openMenu(){$('#anonMode').checked=isAnon();paintMe();menu.classList.add('open');menu.setAttribute('aria-hidden','false');$('#overlay').classList.add('show');$('#menuBtn').setAttribute('aria-expanded','true');document.body.style.overflow='hidden'}
 function closeMenu(){menu.classList.remove('open');menu.setAttribute('aria-hidden','true');$('#overlay').classList.remove('show');$('#menuBtn').setAttribute('aria-expanded','false');document.body.style.overflow=''}
 $('#menuBtn').onclick=openMenu;
 $('#menuClose').onclick=closeMenu;
@@ -806,21 +860,85 @@ $('#adminLogoutBtn').onclick=async()=>{
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logout',admin_token:adminToken()})})}catch(e){}
   localStorage.removeItem('adminToken');S.admin=false;paintAdmin();$('#adminDlg').close();toast('ログアウトしました');load();
 };
-const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除（投稿）',admin_delete_comment:'管理者削除（コメント）'};
-async function loadLogs(){
-  const listEl=$('#logList');
-  listEl.innerHTML='<p class="hint">読み込み中</p>';
-  try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logs',admin_token:adminToken(),q:$('#logQ').value.trim(),type:$('#logType').value,from:$('#logFrom').value,to:$('#logTo').value})});
-    if(!r.ok){listEl.innerHTML='<p class="hint">ログを取得できませんでした</p>';return}
-    const data=await r.json();
-    const logs=data.logs||[];
-    listEl.innerHTML=logs.length?logs.map(l=>'<div class="log-item"><div class="lh"><span class="lt">'+esc(LOG_LABELS[l.type]||l.type)+'</span><span>'+esc(l.created_at||'')+'</span><span>'+esc(l.anon?'匿名':(l.name||'匿名'))+'</span>'+(l.post_id?'<span>投稿ID '+l.post_id+'</span>':'')+(l.comment_id?'<span>コメントID '+l.comment_id+'</span>':'')+'</div><div class="lb">'+esc(l.body||'')+'</div>'+(l.detail?'<div class="ld">'+esc(l.detail)+'</div>':'')+'</div>').join(''):'<p class="hint">ログがありません</p>';
-  }catch(e){listEl.innerHTML='<p class="hint">ログを取得できませんでした</p>'}
+const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除',admin_delete_comment:'管理者削除'};
+const LOG_PAGE=50;
+let logTypes='',logOffset=0,logBusy=false,logSeq=0,logShown=0;
+function logClass(t){return t&&t.indexOf('admin_delete')===0?'t-admin':'t-'+(t||'')}
+function logItemHtml(l){
+  const ids=[];
+  if(l.post_id)ids.push('post #'+l.post_id);
+  if(l.comment_id)ids.push('comment #'+l.comment_id);
+  ids.push('log #'+l.id);
+  let detail=String(l.detail||'');
+  let bodyHtml='';
+  if(l.type==='edit'&&detail.indexOf('変更前: ')===0){
+    const before=detail.slice(5);
+    detail='';
+    bodyHtml='<div class="log-diff"><div class="box before"><div class="cap">BEFORE</div><div class="txt">'+esc(before||'（空）')+'</div></div><div class="box"><div class="cap">AFTER</div><div class="txt">'+esc(l.body||'（空）')+'</div></div></div>';
+  }else{
+    bodyHtml='<div class="log-body">'+esc(l.body||'')+'</div>';
+  }
+  return '<div class="log-item '+logClass(l.type)+'"><div class="log-meta"><span class="log-badge">'+esc(LOG_LABELS[l.type]||l.type||'')+'</span><span class="log-name">'+esc(l.anon?'匿名':(l.name||'匿名'))+'</span>'+(l.anon?'<span class="log-anon">匿名モード</span>':'')+(l.actor_admin?'<span class="log-anon">管理者操作</span>':'')+'<span class="log-time">'+esc(fmtTime(l.created_at))+'</span></div><div class="log-ids">'+esc(ids.join('  ·  '))+'</div>'+bodyHtml+(detail?'<div class="log-note">'+esc(detail)+'</div>':'')+'</div>';
 }
-$('#menuLogBtn').onclick=()=>{closeMenu();$('#logDlg').showModal();loadLogs()};
-$('#logSearchBtn').onclick=loadLogs;
+async function loadLogs(append){
+  if(logBusy)return;
+  const listEl=$('#logList');
+  const seq=++logSeq;
+  if(!append){logOffset=0;logShown=0;listEl.innerHTML='<p class="log-state">読み込み中…</p>';$('#logCount').textContent=''}
+  logBusy=true;
+  const moreBtn=listEl.querySelector('.log-more');
+  if(moreBtn){moreBtn.disabled=true;moreBtn.textContent='読み込み中…'}
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logs',admin_token:adminToken(),q:$('#logQ').value.trim(),types:logTypes,from:$('#logFrom').value,to:$('#logTo').value,limit:LOG_PAGE,offset:logOffset})});
+    if(seq!==logSeq)return;
+    if(!r.ok){if(!append)listEl.innerHTML='<p class="log-state">ログを取得できませんでした</p>';else toast('ログを取得できませんでした');return}
+    const data=await r.json();
+    if(seq!==logSeq)return;
+    const logs=data.logs||[];
+    logOffset+=logs.length;
+    logShown+=logs.length;
+    const html=logs.map(logItemHtml).join('');
+    if(append){
+      const old=listEl.querySelector('.log-more');
+      if(old)old.remove();
+      listEl.insertAdjacentHTML('beforeend',html);
+    }else{
+      listEl.innerHTML=html||'<p class="log-state">条件に合うログがありません</p>';
+      listEl.scrollTop=0;
+    }
+    $('#logCount').textContent=logShown+'件';
+    if(logs.length>=LOG_PAGE){
+      listEl.insertAdjacentHTML('beforeend','<button type="button" class="log-more" id="logMore">もっと見る</button>');
+      $('#logMore').onclick=()=>loadLogs(true);
+    }
+  }catch(e){
+    if(seq===logSeq&&!append)listEl.innerHTML='<p class="log-state">ログを取得できませんでした</p>';
+  }finally{
+    if(seq===logSeq)logBusy=false;
+  }
+}
+let logTimer=0;
+function logSearchSoon(){clearTimeout(logTimer);logTimer=setTimeout(()=>loadLogs(false),300)}
+$('#menuLogBtn').onclick=()=>{closeMenu();$('#logDlg').showModal();loadLogs(false)};
 $('#logClose').onclick=()=>$('#logDlg').close();
+$('#logQ').addEventListener('input',e=>{$('#logQClear').classList.toggle('show',!!e.target.value);logSearchSoon()});
+$('#logQClear').onclick=()=>{$('#logQ').value='';$('#logQClear').classList.remove('show');loadLogs(false);$('#logQ').focus()};
+$('#logTabs').addEventListener('click',e=>{
+  const b=e.target.closest('.log-tab');
+  if(!b||b.classList.contains('on'))return;
+  for(const t of document.querySelectorAll('.log-tab'))t.classList.toggle('on',t===b);
+  logTypes=b.dataset.types||'';
+  loadLogs(false);
+});
+$('#logFrom').addEventListener('change',()=>loadLogs(false));
+$('#logTo').addEventListener('change',()=>loadLogs(false));
+$('#logReset').onclick=()=>{
+  $('#logQ').value='';$('#logFrom').value='';$('#logTo').value='';
+  $('#logQClear').classList.remove('show');
+  logTypes='';
+  for(const t of document.querySelectorAll('.log-tab'))t.classList.toggle('on',!t.dataset.types);
+  loadLogs(false);
+};
 $('#anonMode').checked=isAnon();
 paintMe();
 if(text.value)setCompose(true);

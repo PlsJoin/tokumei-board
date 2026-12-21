@@ -209,16 +209,18 @@ export async function onRequestPost({request,env}){
   if(d.action==='admin_logs'){
     if(!(await isAdminBody(d,env))&&!(await isAdmin(request,env)))return json({error:'forbidden'},403);
     const q=String(d.q||'').trim().slice(0,100);
-    const type=String(d.type||'').trim().slice(0,40);
+    const types=String(d.types||d.type||'').split(',').map(x=>x.trim()).filter(x=>/^[a-z_]{1,40}$/.test(x)).slice(0,8);
     const from=String(d.from||'').trim().slice(0,16);
     const to=String(d.to||'').trim().slice(0,16);
+    const limit=Math.min(200,Math.max(1,Number(d.limit)||50));
+    const offset=Math.max(0,Number(d.offset)||0);
     const cond=[];const binds=[];
-    if(type){cond.push('type=?');binds.push(type)}
+    if(types.length){cond.push('type in ('+types.map(()=>'?').join(',')+')');binds.push(...types)}
     if(q){cond.push('(name like ? or body like ? or detail like ?)');binds.push('%'+q+'%','%'+q+'%','%'+q+'%')}
     if(from){cond.push('created_at>=?');binds.push(from)}
     if(to){cond.push('created_at<=?');binds.push(to.length===10?to+' 23:59':to)}
     const where=cond.length?' where '+cond.join(' and '):'';
-    const rows=(await db0.prepare('select id,type,post_id,comment_id,name,anon,body,detail,actor_admin,created_at from logs'+where+' order by id desc limit 200').bind(...binds).all()).results;
+    const rows=(await db0.prepare('select id,type,post_id,comment_id,name,anon,body,detail,actor_admin,created_at from logs'+where+' order by id desc limit ? offset ?').bind(...binds,limit,offset).all()).results;
     return json({ok:true,logs:rows});
   }
   if(d.action==='admin_delete_post'||d.action==='admin_delete_comment'){
