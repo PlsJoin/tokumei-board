@@ -93,7 +93,7 @@ async function ensure(db){
 }
 
 const MAX_IMAGE_BYTES=300*1024;
-const MAX_AVATAR_BYTES=60*1024;
+const MAX_AVATAR_BYTES=30*1024;
 const MAX_COMMENT_DEPTH=5;
 const COMMENTS_PER_POST=200;
 function validateImageDataUrl(value,maxBytes){
@@ -379,7 +379,10 @@ export async function onRequestPost({request,env}){
   const avatar=realAvatar;
   const syncsProfile=['post','comment','rename','set_anon'].includes(d.action);
   if(syncsProfile&&(ngCheck(realName)||ngCheck(bio)))return ngError();
-  if(syncsProfile&&realAvatar&&!validateImageDataUrl(realAvatar,MAX_AVATAR_BYTES))return json({error:'avatar',message:'プロフィール画像の形式が正しくありません'},400);
+  if(syncsProfile&&realAvatar&&!validateImageDataUrl(realAvatar,MAX_AVATAR_BYTES)){
+    const existing=await db0.prepare('select avatar from profiles where owner=?').bind(me).first();
+    if(!existing||existing.avatar!==realAvatar)return json({error:'avatar',message:'プロフィール画像は30KBまでです'},400);
+  }
   const id=Number(d.id);
   const db=env.DB;
   const recount=()=>db.prepare('update posts set likes=(select count(*) from likes where post_id=?) where id=?').bind(id,id);
@@ -393,6 +396,27 @@ export async function onRequestPost({request,env}){
     if(adminExempt)return null;
     return checkRate(db,rules);
   };
+
+  if(d.action==='transfer'){
+    const hit=await rate([
+      {bucket:'transfer:ip:'+ipHash,limit:5,windowMs:3600*1000,label:'引き継ぎ'}
+    ]);
+    if(hit)return rateError(hit);
+    const prof=await db.prepare('select name,anon from profiles where owner=?').bind(me).first();
+    const pc=await db.prepare('select count(*) as c from posts where owner=?').bind(me).first();
+    const cc=await db.prepare('select count(*) as c from comments where owner=?').bind(me).first();
+    const lc=await db.prepare('select count(*) as c from likes where owner=?').bind(me).first();
+    const newKey=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    const newOwner=await hash(newKey);
+    await db.batch([
+      db.prepare('update profiles set owner=? where owner=?').bind(newOwner,me),
+      db.prepare('update posts set owner=? where owner=?').bind(newOwner,me),
+      db.prepare('update comments set owner=? where owner=?').bind(newOwner,me),
+      db.prepare('update likes set owner=? where owner=?').bind(newOwner,me)
+    ]);
+    await addLog(db,'account_delete',null,null,me,prof?prof.name:realName,prof?prof.anon:anon,'','引き継ぎに伴う旧垢削除 投稿'+(pc?pc.c:0)+'件 コメント'+(cc?cc.c:0)+'件 いいね'+(lc?lc.c:0)+'件 プロフィール'+(prof?'あり':'なし')+'（投稿・コメントは新垢へ付け替え）',0);
+    return json({ok:true,new_key:newKey});
+  }
 
   if(d.action==='set_anon'){
     await syncAnon();

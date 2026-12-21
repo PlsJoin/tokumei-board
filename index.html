@@ -316,7 +316,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <div>
 <label for="codeShow">あなたのコード(他人に教えない)</label>
 <input id="codeShow" readonly>
-<p class="hint">別の端末でこのコードを使うと、自分の投稿を編集・削除できるようになります。引き継いでも元の端末のデータは消えません。両方の端末で同じ名前・同じ投稿者として使えます。</p>
+<p class="hint">別の端末でこのコードを使うと、自分の投稿を編集・削除できるようになります。引き継ぐと、元の端末の垢データは自動で削除され、この端末へ移ります。投稿とコメントは引き継がれます。</p>
 </div>
 <div class="sec">
 <div>
@@ -375,7 +375,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <button type="button" class="log-tab on" data-types="">全部</button>
 <button type="button" class="log-tab" data-types="post">投稿</button>
 <button type="button" class="log-tab" data-types="edit">編集</button>
-<button type="button" class="log-tab" data-types="delete,delcomment">削除</button>
+<button type="button" class="log-tab" data-types="delete,delcomment,account_delete">削除</button>
 <button type="button" class="log-tab" data-types="comment">コメント</button>
 <button type="button" class="log-tab" data-types="reply">返信</button>
 <button type="button" class="log-tab" data-types="admin_delete_post,admin_delete_comment">管理者操作</button>
@@ -828,9 +828,17 @@ $('#codeClose').onclick=()=>$('#codeDlg').close();
 $('#codeUseBtn').onclick=async()=>{
   const code=$('#codeIn').value.trim();
   if(code.length<16){toast('引き継ぎコードが短すぎます');return}
-  localStorage.setItem('ownerKey',code);cachedKey=code;
+  if(code===key()){toast('すでにこの端末のコードです');return}
+  const btn=$('#codeUseBtn');btn.disabled=true;
+  const r=await send({action:'transfer',key:code});
+  btn.disabled=false;
+  let data={};try{data=await r.json()}catch(e){}
+  if(!r.ok||!data.new_key){toast('引き継ぎに失敗しました');return}
+  localStorage.setItem('ownerKey',data.new_key);cachedKey=data.new_key;
+  localStorage.removeItem('name');localStorage.removeItem('avatar');localStorage.removeItem('bio');
+  localStorage.setItem('anonMode','0');$('#anonMode').checked=false;S.anonSynced=false;
   $('#codeDlg').close();
-  toast('引き継ぎコードを使いました');
+  toast('引き継ぎました。元の端末の垢データは削除されました');
   load();
 };
 $('#profileBtn').onclick=()=>{closeMenu();
@@ -850,7 +858,7 @@ $('#avatarFile').onchange=async e=>{
   if(!f.type.startsWith('image/')){toast('画像ファイルを選んでください');return}
   try{
     const url=await shrinkAvatar(f);
-    if(url.length>70000){toast('画像が大きすぎます');return}
+    if(url.length>41000){toast('画像が大きすぎます');return}
     S.avatarDraft=url;
     paintAvatarEl($('#dlgAv'),getName(),url);
   }catch(err){toast('画像を読み込めませんでした')}
@@ -860,16 +868,21 @@ function shrinkAvatar(file){
     const u=URL.createObjectURL(file);
     const im=new Image();
     im.onload=()=>{
-      const size=128;
-      const c=document.createElement('canvas');
-      c.width=size;c.height=size;
-      const g=c.getContext('2d');
-      const k=Math.max(size/im.width,size/im.height);
-      const w=im.width*k,h=im.height*k;
-      g.fillStyle='#fff';g.fillRect(0,0,size,size);
-      g.drawImage(im,(size-w)/2,(size-h)/2,w,h);
       URL.revokeObjectURL(u);
-      res(c.toDataURL('image/jpeg',.8));
+      for(const size of [128,112,96,80,64]){
+        const c=document.createElement('canvas');
+        c.width=size;c.height=size;
+        const g=c.getContext('2d');
+        const k=Math.max(size/im.width,size/im.height);
+        const w=im.width*k,h=im.height*k;
+        g.fillStyle='#fff';g.fillRect(0,0,size,size);
+        g.drawImage(im,(size-w)/2,(size-h)/2,w,h);
+        for(const q of [.8,.65,.5,.35,.25]){
+          const url=c.toDataURL('image/jpeg',q);
+          if(url.length<=41000){res(url);return}
+        }
+      }
+      rej(new Error('big'));
     };
     im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};
     im.src=u;
@@ -927,7 +940,7 @@ $('#adminLogoutBtn').onclick=async()=>{
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logout',admin_token:adminToken()})})}catch(e){}
   localStorage.removeItem('adminToken');S.admin=false;paintAdmin();$('#adminDlg').close();toast('ログアウトしました');load();
 };
-const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除',admin_delete_comment:'管理者削除'};
+const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除',admin_delete_comment:'管理者削除',account_delete:'垢削除'};
 const LOG_PAGE=50;
 let logTypes='',logOffset=0,logBusy=false,logSeq=0,logShown=0,logPending=null;
 function logClass(t){return t&&t.indexOf('admin_')===0?'t-admin':'t-'+(t||'')}
