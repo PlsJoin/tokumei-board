@@ -85,6 +85,70 @@ async function ensure(db){
   await db.prepare("create table if not exists profiles (owner text primary key, name text, avatar text, anon integer default 0, bio text)").run();
   try{await db.prepare("alter table profiles add column bio text").run()}catch(e){}
   await db.prepare("create table if not exists logs (id integer primary key autoincrement, type text, post_id integer, comment_id integer, owner text, name text, anon integer default 0, body text, detail text, actor_admin integer default 0, created_at text)").run();
+  await db.prepare("create table if not exists rate_events (bucket text not null, at integer not null)").run();
+  await db.prepare("create index if not exists idx_rate_bucket_at on rate_events (bucket, at)").run();
+  await db.prepare("create index if not exists idx_rate_at on rate_events (at)").run();
+  await db.prepare("create index if not exists idx_comments_post on comments (post_id, id)").run();
+  await db.prepare("create index if not exists idx_comments_parent on comments (parent_id)").run();
+}
+
+const MAX_IMAGE_BYTES=300*1024;
+const MAX_AVATAR_BYTES=60*1024;
+const MAX_COMMENT_DEPTH=5;
+const COMMENTS_PER_POST=200;
+function validateImageDataUrl(value,maxBytes){
+  const s=String(value||'');
+  const m=s.match(/^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$/);
+  if(!m)return null;
+  const b64=m[2];
+  if(b64.length%4!==0)return null;
+  const approx=Math.floor(b64.length*3/4)-(b64.endsWith('==')?2:b64.endsWith('=')?1:0);
+  if(approx>maxBytes)return null;
+  let head;
+  try{head=atob(b64.slice(0,24))}catch(e){return null}
+  const b=i=>head.charCodeAt(i);
+  const type=m[1];
+  let ok=false;
+  if(type==='jpeg')ok=b(0)===0xFF&&b(1)===0xD8&&b(2)===0xFF;
+  else if(type==='png')ok=b(0)===0x89&&b(1)===0x50&&b(2)===0x4E&&b(3)===0x47&&b(4)===0x0D&&b(5)===0x0A&&b(6)===0x1A&&b(7)===0x0A;
+  else if(type==='gif')ok=head.slice(0,6)==='GIF87a'||head.slice(0,6)==='GIF89a';
+  else if(type==='webp')ok=head.slice(0,4)==='RIFF'&&head.slice(8,12)==='WEBP';
+  return ok?type:null;
+}
+function dataUrlResponse(value){
+  const m=String(value||'').match(/^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/i);
+  if(!m)return new Response('not found',{status:404});
+  let bin;
+  try{bin=atob(m[2])}catch(e){return new Response('not found',{status:404})}
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return new Response(bytes,{headers:{
+    'content-type':m[1].toLowerCase(),
+    'cache-control':'public, max-age=86400, immutable',
+    'x-content-type-options':'nosniff',
+    'content-security-policy':"default-src 'none'; sandbox"
+  }});
+}
+async function avatarToken(owner,avatar){
+  if(!avatar)return '';
+  return (await hash(String(owner||'')+'\n'+avatar)).slice(0,32);
+}
+async function checkRate(db,rules){
+  const now=Date.now();
+  await db.prepare('delete from rate_events where at<?').bind(now-25*3600*1000).run();
+  for(const r of rules){
+    const row=await db.prepare('select count(*) as c, min(at) as oldest from rate_events where bucket=? and at>?').bind(r.bucket,now-r.windowMs).first();
+    if(row&&row.c>=r.limit){
+      const wait=Math.max(1,Math.ceil(((row.oldest||now)+r.windowMs-now)/1000));
+      return {wait,label:r.label};
+    }
+  }
+  await db.batch(rules.map(r=>db.prepare('insert into rate_events (bucket,at) values (?,?)').bind(r.bucket,now)));
+  return null;
+}
+function rateError(hit){
+  const waitText=hit.wait>=3600?Math.ceil(hit.wait/3600)+'時間':hit.wait>=60?Math.ceil(hit.wait/60)+'分':hit.wait+'秒';
+  return json({error:'rate_limited',message:hit.label+'の回数が多すぎます。あと'+waitText+'ほど待ってからもう一度試してください',retry_after:hit.wait},429);
 }
 
 function safeEq(a,b){
@@ -107,60 +171,120 @@ async function isAdminBody(d,env){
   const row=await env.DB.prepare('select token_hash from sessions where token_hash=? and expires_at>?').bind(th,Date.now()).first();
   return !!row;
 }
+async function loadProfiles(db,owners){
+  const profiles={};
+  const uniq=[...new Set(owners.filter(Boolean))];
+  if(uniq.length){
+    const rows=(await db.prepare('select owner,name,avatar,anon,bio from profiles where owner in ('+uniq.map(()=>'?').join(',')+')').bind(...uniq).all()).results;
+    for(const r of rows)profiles[r.owner]=r;
+  }
+  return profiles;
+}
+async function displayOf(r,profiles){
+  const prof=r.owner?profiles[r.owner]:null;
+  if(prof){
+    const anon=!!prof.anon;
+    return {name:anon?'匿名':(prof.name||r.name||'匿名'),avatar:anon?'':'/api/posts?avatar='+(await avatarToken(r.owner,prof.avatar||'')),hasAvatar:!anon&&!!prof.avatar,anon,bio:anon?'':(prof.bio||'')};
+  }
+  const anon=!!r.anon;
+  return {name:anon?'匿名':(r.name||'匿名'),avatar:anon?'':'/api/posts?avatar='+(await avatarToken(r.owner,r.avatar||'')),hasAvatar:!anon&&!!r.avatar,anon,bio:''};
+}
+function buildCommentTree(rows,dispMap,me){
+  const nodes=new Map();
+  for(const c of rows){
+    const d=dispMap.get(c.id);
+    nodes.set(c.id,{
+      id:c.id,parent_id:c.parent_id||null,name:d.name,body:c.body,
+      avatar:d.hasAvatar?d.avatar:'',anon:d.anon,bio:d.bio,
+      created_at:c.created_at,edited:!!c.edited_at,edited_at:c.edited_at||'',
+      mine:!!me&&c.owner===me,replies:[],depth:1
+    });
+  }
+  const roots=[];
+  const depthOf=new Map();
+  const sorted=[...rows].sort((a,b)=>a.id-b.id);
+  for(const c of sorted){
+    const node=nodes.get(c.id);
+    let parent=c.parent_id?nodes.get(c.parent_id):null;
+    let depth=parent?(depthOf.get(parent.id)||1)+1:1;
+    if(parent&&depth>MAX_COMMENT_DEPTH){
+      let anc=parent;
+      while(anc&&depthOf.get(anc.id)>MAX_COMMENT_DEPTH)anc=anc.parent_id?nodes.get(anc.parent_id):null;
+      parent=anc||null;
+      depth=parent?MAX_COMMENT_DEPTH+1:1;
+    }
+    depthOf.set(c.id,depth);
+    node.depth=Math.min(depth,MAX_COMMENT_DEPTH+1);
+    if(parent)parent.replies.push(node);else roots.push(node);
+  }
+  return roots;
+}
+
 export async function onRequestGet({request,env}){
-  await ensure(env.DB);
+  const url=new URL(request.url);
+  const db=env.DB;
+  if(url.searchParams.has('image')){
+    const id=Number(url.searchParams.get('image'));
+    if(!Number.isInteger(id))return new Response('not found',{status:404});
+    const row=await db.prepare('select image from posts where id=?').bind(id).first();
+    if(!row||!row.image)return new Response('not found',{status:404});
+    return dataUrlResponse(row.image);
+  }
+  if(url.searchParams.has('avatar')){
+    const token=String(url.searchParams.get('avatar')||'');
+    if(!/^[0-9a-f]{32}$/.test(token))return new Response('not found',{status:404});
+    const profs=(await db.prepare("select owner,avatar from profiles where avatar is not null and avatar<>''").all()).results;
+    for(const r of profs){
+      if((await avatarToken(r.owner,r.avatar))===token)return dataUrlResponse(r.avatar);
+    }
+    const legacy=(await db.prepare("select owner,avatar from posts where avatar is not null and avatar<>'' union select owner,avatar from comments where avatar is not null and avatar<>''").all()).results;
+    for(const r of legacy){
+      if((await avatarToken(r.owner,r.avatar))===token)return dataUrlResponse(r.avatar);
+    }
+    return new Response('not found',{status:404});
+  }
+  await ensure(db);
   const admin=await isAdmin(request,env);
   const k=request.headers.get('x-owner-key')||'';
   const me=k.length>=16?await hash(k):'';
-  const posts=(await env.DB.prepare('select id,owner,name,body,image,avatar,anon,likes,created_at,edited_at from posts order by id desc limit 100').all()).results;
+  if(url.searchParams.has('comments')){
+    const postId=Number(url.searchParams.get('comments'));
+    if(!Number.isInteger(postId))return json({error:'id'},400);
+    const post=await db.prepare('select id from posts where id=?').bind(postId).first();
+    if(!post)return json({error:'notfound'},404);
+    const totalRow=await db.prepare('select count(*) as c from comments where post_id=?').bind(postId).first();
+    const total=totalRow?totalRow.c:0;
+    const rows=(await db.prepare('select id,post_id,parent_id,owner,name,body,avatar,anon,created_at,edited_at from comments where post_id=? order by id desc limit ?').bind(postId,COMMENTS_PER_POST).all()).results.reverse();
+    const profiles=await loadProfiles(db,rows.map(c=>c.owner));
+    const dispMap=new Map();
+    for(const c of rows)dispMap.set(c.id,await displayOf(c,profiles));
+    return json({ok:true,post_id:postId,total,truncated:total>rows.length,comments:buildCommentTree(rows,dispMap,me)});
+  }
+  const posts=(await db.prepare("select id,owner,name,body,avatar,anon,likes,created_at,edited_at,(image is not null and image<>'') as has_image from posts order by id desc limit 100").all()).results;
   const ids=posts.map(p=>p.id);
-  let comments=[];
+  const counts={};
   if(ids.length){
-    comments=(await env.DB.prepare('select id,post_id,parent_id,owner,name,body,avatar,anon,created_at,edited_at from comments where post_id in ('+ids.map(()=>'?').join(',')+') order by id asc').bind(...ids).all()).results;
+    const rows=(await db.prepare('select post_id,count(*) as c from comments where post_id in ('+ids.map(()=>'?').join(',')+') group by post_id').bind(...ids).all()).results;
+    for(const r of rows)counts[r.post_id]=r.c;
   }
-  const liked=me?new Set((await env.DB.prepare('select post_id from likes where owner=?').bind(me).all()).results.map(r=>r.post_id)):new Set();
-  const owners=[...new Set([...posts.map(p=>p.owner),...comments.map(c=>c.owner)].filter(Boolean))];
-  const profiles={};
-  if(owners.length){
-    const rows=(await env.DB.prepare('select owner,name,avatar,anon,bio from profiles where owner in ('+owners.map(()=>'?').join(',')+')').bind(...owners).all()).results;
-    for(const r of rows)profiles[r.owner]=r;
-  }
-  const disp=r=>{
-    const prof=r.owner?profiles[r.owner]:null;
-    if(prof)return {name:prof.anon?'匿名':(prof.name||r.name||'匿名'),avatar:prof.anon?'':(prof.avatar||''),anon:!!prof.anon,bio:prof.anon?'':(prof.bio||'')};
-    return {name:r.anon?'匿名':(r.name||'匿名'),avatar:r.anon?'':(r.avatar||''),anon:!!r.anon,bio:''};
-  };
+  const liked=me?new Set((await db.prepare('select post_id from likes where owner=?').bind(me).all()).results.map(r=>r.post_id)):new Set();
+  const profiles=await loadProfiles(db,posts.map(p=>p.owner));
   let meAnon=null;
   let meProfile=null;
   if(me){
-    const mine=await env.DB.prepare('select name,avatar,anon,bio from profiles where owner=?').bind(me).first();
+    const mine=await db.prepare('select name,avatar,anon,bio from profiles where owner=?').bind(me).first();
     if(mine){meAnon=!!mine.anon;meProfile={name:mine.name||'匿名',avatar:mine.avatar||'',bio:mine.bio||'',anon:!!mine.anon}}
   }
-  const build=(list,parentId)=>{
-    return list.filter(c=>(c.parent_id||null)===parentId).map(c=>{const d=disp(c);return {
-      id:c.id,
-      name:d.name,
-      body:c.body,
-      avatar:d.avatar,
-      anon:d.anon,
-      bio:d.bio,
-      created_at:c.created_at,
-      edited:!!c.edited_at,
-      edited_at:c.edited_at||'',
-      mine:!!me&&c.owner===me,
-      replies:build(list,c.id)
-    }});
-  };
-  const countAll=list=>list.reduce((a,c)=>a+1+countAll(c.replies||[]),0);
-  const out=posts.map(p=>{
-    const cs=build(comments.filter(c=>c.post_id===p.id),null);
-    const d=disp(p);
-    return {
+  const out=[];
+  for(const p of posts){
+    const d=await displayOf(p,profiles);
+    out.push({
       id:p.id,
       name:d.name,
       body:p.body||'',
-      image:p.image||'',
-      avatar:d.avatar,
+      image:'',
+      image_url:p.has_image?'/api/posts?image='+p.id:'',
+      avatar:d.hasAvatar?d.avatar:'',
       anon:d.anon,
       bio:d.bio,
       likes:p.likes||0,
@@ -169,10 +293,10 @@ export async function onRequestGet({request,env}){
       edited_at:p.edited_at||'',
       mine:!!me&&p.owner===me,
       liked:liked.has(p.id),
-      comment_count:countAll(cs),
-      comments:cs
-    };
-  });
+      comment_count:counts[p.id]||0,
+      comments:[]
+    });
+  }
   return json({admin,me_anon:meAnon,me_profile:meProfile,posts:out});
 }
 
@@ -255,13 +379,20 @@ export async function onRequestPost({request,env}){
   const avatar=realAvatar;
   const syncsProfile=['post','comment','rename','set_anon'].includes(d.action);
   if(syncsProfile&&(ngCheck(realName)||ngCheck(bio)))return ngError();
-  if(syncsProfile&&realAvatar&&(!realAvatar.startsWith('data:image/')||realAvatar.length>80000))return json({error:'avatar'},400);
+  if(syncsProfile&&realAvatar&&!validateImageDataUrl(realAvatar,MAX_AVATAR_BYTES))return json({error:'avatar',message:'プロフィール画像の形式が正しくありません'},400);
   const id=Number(d.id);
   const db=env.DB;
   const recount=()=>db.prepare('update posts set likes=(select count(*) from likes where post_id=?) where id=?').bind(id,id);
   const syncProfile=()=>db.prepare('insert into profiles (owner,name,avatar,anon,bio) values (?,?,?,?,?) on conflict(owner) do update set name=excluded.name, avatar=excluded.avatar, anon=excluded.anon, bio=excluded.bio').bind(me,realName,realAvatar,anon,bio).run();
   const ensureProfile=()=>db.prepare('insert into profiles (owner,name,avatar,anon,bio) values (?,?,?,?,?) on conflict(owner) do nothing').bind(me,realName,realAvatar,anon,bio).run();
   const syncAnon=()=>db.prepare('insert into profiles (owner,name,avatar,anon,bio) values (?,?,?,?,?) on conflict(owner) do update set anon=excluded.anon').bind(me,realName,realAvatar,anon,bio).run();
+  const adminExempt=(await isAdminBody(d,env))||(await isAdmin(request,env));
+  const rawIp=request.headers.get('cf-connecting-ip')||String(request.headers.get('x-forwarded-for')||'').split(',')[0].trim()||'unknown';
+  const ipHash=(await hash('ip:'+rawIp)).slice(0,32);
+  const rate=async rules=>{
+    if(adminExempt)return null;
+    return checkRate(db,rules);
+  };
 
   if(d.action==='set_anon'){
     await syncAnon();
@@ -273,7 +404,17 @@ export async function onRequestPost({request,env}){
     const image=String(d.image||'');
     if(!body&&!image)return json({error:'empty'},400);
     if(ngCheck(body))return ngError();
-    if(image&&(!image.startsWith('data:image/')||image.length>1500000))return json({error:'image'},400);
+    if(image&&!validateImageDataUrl(image,MAX_IMAGE_BYTES))return json({error:'image',message:'画像はJPEG・PNG・WebP・GIFの300KBまでです'},400);
+    const rules=[
+      {bucket:'post:owner:'+me,limit:1,windowMs:30*1000,label:'投稿'},
+      {bucket:'post:ip:'+ipHash,limit:5,windowMs:60*1000,label:'投稿'}
+    ];
+    if(image){
+      rules.push({bucket:'image:owner:'+me,limit:20,windowMs:24*3600*1000,label:'画像付き投稿'});
+      rules.push({bucket:'image:ip:'+ipHash,limit:60,windowMs:24*3600*1000,label:'画像付き投稿'});
+    }
+    const hit=await rate(rules);
+    if(hit)return rateError(hit);
     await ensureProfile();
     const ins=await db.prepare('insert into posts (owner,name,body,image,avatar,anon,likes,created_at) values (?,?,?,?,?,?,0,?) returning id').bind(me,name,body,image,avatar,anon,jst()).first();
     await addLog(db,'post',ins?ins.id:null,null,me,name,anon,body,image?'画像あり':'',0);
@@ -305,6 +446,14 @@ export async function onRequestPost({request,env}){
     return json({ok:true});
   }
 
+  if(d.action==='like'||d.action==='unlike'){
+    const hit=await rate([
+      {bucket:'like:owner:'+me,limit:30,windowMs:60*1000,label:'いいね操作'},
+      {bucket:'like:ip:'+ipHash,limit:120,windowMs:60*1000,label:'いいね操作'}
+    ]);
+    if(hit)return rateError(hit);
+  }
+
   if(d.action==='like'){
     await db.batch([
       db.prepare('insert or ignore into likes (post_id,owner) values (?,?)').bind(id,me),
@@ -332,7 +481,14 @@ export async function onRequestPost({request,env}){
       if(!Number.isInteger(parentId))return json({error:'parent'},400);
       const parent=await db.prepare('select id from comments where id=? and post_id=?').bind(parentId,id).first();
       if(!parent)return json({error:'parent'},404);
+      const depthRow=await db.prepare('with recursive anc(id,parent_id,depth) as (select id,parent_id,1 from comments where id=? union all select c.id,c.parent_id,anc.depth+1 from comments c join anc on c.id=anc.parent_id where anc.depth<10) select max(depth) as depth from anc').bind(parentId).first();
+      if(depthRow&&depthRow.depth>=MAX_COMMENT_DEPTH)return json({error:'depth',message:'返信は'+MAX_COMMENT_DEPTH+'段までです'},400);
     }
+    const hit=await rate([
+      {bucket:'comment:owner:'+me,limit:1,windowMs:10*1000,label:'コメント'},
+      {bucket:'comment:ip:'+ipHash,limit:20,windowMs:60*1000,label:'コメント'}
+    ]);
+    if(hit)return rateError(hit);
     await ensureProfile();
     const cins=await db.prepare('insert into comments (post_id,parent_id,owner,name,body,avatar,anon,created_at) values (?,?,?,?,?,?,?,?) returning id').bind(id,parentId,me,name,body,avatar,anon,jst()).first();
     await addLog(db,parentId?'reply':'comment',id,cins?cins.id:null,me,name,anon,body,parentId?'返信先コメントID '+parentId:'',0);
@@ -351,6 +507,11 @@ export async function onRequestPost({request,env}){
 
   if(d.action==='rename'){
     if(ngCheck(realName)||ngCheck(bio))return ngError();
+    const hit=await rate([
+      {bucket:'rename:owner:'+me,limit:5,windowMs:60*1000,label:'プロフィール変更'},
+      {bucket:'rename:ip:'+ipHash,limit:20,windowMs:60*1000,label:'プロフィール変更'}
+    ]);
+    if(hit)return rateError(hit);
     await syncProfile();
     await db.batch([
       db.prepare('update posts set name=?, avatar=? where owner=?').bind(realName,realAvatar,me),

@@ -1,23 +1,28 @@
+-- 新規DB用。既存DBへの列追加は functions/api/posts.js の ensure() が行う。
 create table if not exists posts (
   id integer primary key autoincrement,
   owner text,
   name text,
   body text,
   image text,
+  avatar text,
+  anon integer default 0,
   likes integer default 0,
-  created_at text
+  created_at text,
+  edited_at text
 );
-
-alter table posts add column name text;
-alter table posts add column image text;
 
 create table if not exists comments (
   id integer primary key autoincrement,
   post_id integer not null,
+  parent_id integer,
   owner text,
   name text,
   body text,
-  created_at text
+  avatar text,
+  anon integer default 0,
+  created_at text,
+  edited_at text
 );
 
 create table if not exists likes (
@@ -25,3 +30,46 @@ create table if not exists likes (
   owner text not null,
   primary key (post_id, owner)
 );
+
+create table if not exists sessions (
+  token_hash text primary key,
+  expires_at integer not null
+);
+
+create table if not exists login_fails (
+  id integer primary key autoincrement,
+  ip text,
+  at integer not null
+);
+
+create table if not exists profiles (
+  owner text primary key,
+  name text,
+  avatar text,
+  anon integer default 0,
+  bio text
+);
+
+create table if not exists logs (
+  id integer primary key autoincrement,
+  type text,
+  post_id integer,
+  comment_id integer,
+  owner text,
+  name text,
+  anon integer default 0,
+  body text,
+  detail text,
+  actor_admin integer default 0,
+  created_at text
+);
+
+create table if not exists rate_events (
+  bucket text not null,
+  at integer not null
+);
+
+create index if not exists idx_rate_bucket_at on rate_events (bucket, at);
+create index if not exists idx_rate_at on rate_events (at);
+create index if not exists idx_comments_post on comments (post_id, id);
+create index if not exists idx_comments_parent on comments (parent_id);

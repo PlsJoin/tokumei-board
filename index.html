@@ -86,6 +86,7 @@ img.av{object-fit:cover;background:var(--hover)}
 .cm .body{font-size:14px;line-height:1.75}
 .cm-toggle{border:none;background:transparent;color:var(--sub);font-size:13px;padding:6px 8px 6px 0;border-radius:4px;min-height:32px}
 .cm-toggle:hover{color:var(--ink);text-decoration:underline}
+.cm-note{font-size:12px;color:var(--sub);margin:0 0 10px}
 .replies{margin:10px 0 0;padding-left:12px;border-left:1px solid var(--rule)}
 .cm-form{display:flex;gap:8px;align-items:center}
 .cm-form input{flex:1;min-width:0;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;padding:9px 12px}
@@ -388,7 +389,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 
 <script>
 const API='/api/posts';
-const S={admin:false,posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null};
+const S={admin:false,posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null,comments:{},commentsMeta:{}};
 const $=s=>document.querySelector(s);
 const list=$('#list');
 
@@ -481,7 +482,7 @@ function toast(t){
   el.textContent=t;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>el.classList.remove('show'),2200);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),3500);
 }
 
 async function send(body){
@@ -524,11 +525,25 @@ async function load(){
     if(adminToken()&&!S.admin)localStorage.removeItem('adminToken');
     paintAdmin();
     render();
+    for(const pid of [...S.open])loadComments(pid);
   }catch(e){toast('読み込みに失敗しました')}
 }
 
+async function loadComments(postId){
+  try{
+    const r=await fetch(API+'?comments='+postId,{headers:{'x-owner-key':key(),'x-admin-token':adminToken()}});
+    if(!r.ok)return;
+    const data=await r.json();
+    S.comments[postId]=data.comments||[];
+    S.commentsMeta[postId]={total:data.total||0,truncated:!!data.truncated};
+    const post=findPost(postId);
+    if(post&&data.total!=null)post.comment_count=data.total;
+    render();
+  }catch(e){}
+}
 function countReplies(c){return (c.replies||[]).reduce((a,r)=>a+1+countReplies(r),0)}
-function commentHtml(c,postId){
+function commentHtml(c,postId,depth){
+  depth=depth||c.depth||1;
   const n=countReplies(c);
   const open=S.openCm.has(c.id);
   const d=S.rdrafts[c.id]||'';
@@ -537,15 +552,20 @@ function commentHtml(c,postId){
     '</div><div class="body">'+richText(c.body)+'</div>'+
     '<button class="cm-toggle" data-act="togglecm" data-cid="'+c.id+'">返信 '+n+'件</button>';
   if(open){
-    h+='<div class="replies">'+(c.replies||[]).map(r=>commentHtml(r,postId)).join('')+
-      '<div class="cm-form"><input maxlength="300" placeholder="返信を書く" data-rdraft="'+c.id+'" value="'+esc(d)+'"><button class="btn small" data-act="reply" data-cid="'+c.id+'">送信</button></div></div>';
+    h+='<div class="replies">'+(c.replies||[]).map(r=>commentHtml(r,postId,depth+1)).join('')+
+      (depth<5
+        ?'<div class="cm-form"><input maxlength="300" placeholder="返信を書く" data-rdraft="'+c.id+'" value="'+esc(d)+'"><button class="btn small" data-act="reply" data-cid="'+c.id+'">送信</button></div>'
+        :'<p class="cm-note">返信は5段までです</p>')+'</div>';
   }
   return h+'</div></div>';
 }
 function commentsHtml(p){
-  const items=(p.comments||[]).map(c=>commentHtml(c,p.id)).join('');
+  const cached=S.comments[p.id];
+  const meta=S.commentsMeta[p.id];
+  const items=cached?cached.map(c=>commentHtml(c,p.id)).join(''):'<p class="cm-note">コメントを読み込んでいます</p>';
+  const note=meta&&meta.truncated?'<p class="cm-note">新しい200件を表示しています（全'+meta.total+'件）</p>':'';
   const d=S.drafts[p.id]||'';
-  return '<div class="comments">'+items+
+  return '<div class="comments">'+note+items+
     '<div class="cm-form"><input maxlength="300" placeholder="コメントを書く" data-draft="'+p.id+'" value="'+esc(d)+'"><button class="btn small" data-act="comment">送信</button></div></div>';
 }
 
@@ -560,7 +580,7 @@ function card(p){
   return '<article class="card" data-id="'+p.id+'">'+avatar(p.name,false,p.avatar)+'<div class="main">'+
     '<div class="head"><button type="button" class="name-btn" data-act="profile">'+esc(p.name)+'</button><span class="t">'+esc(fmtTime(p.created_at))+(p.edited?' 編集済み':'')+'</span>'+own+'</div>'+
     body+
-    (p.image?'<img class="pic" src="'+esc(p.image)+'" alt="添付画像" data-act="zoom">':'')+
+    ((p.image_url||p.image)?'<img class="pic" src="'+esc(p.image_url||p.image)+'" alt="添付画像" loading="lazy" decoding="async" data-act="zoom">':'')+
     '<div class="bar">'+
     '<button class="act c'+(open?' on':'')+'" data-act="toggle" aria-label="コメント">'+ICON.cm+'<span>コメント '+n+'件</span></button>'+
     '<button class="act like'+(p.liked?' liked':'')+'" data-act="like" aria-label="'+(p.liked?'いいねを取り消す':'いいね')+'">'+ICON.heart+'<span>'+p.likes+'</span></button>'+
@@ -586,7 +606,7 @@ list.addEventListener('click',async e=>{
     let who=p;
     if(b.dataset.cid){
       const findC=list=>{for(const c of list||[]){if(c.id===Number(b.dataset.cid))return c;const r=findC(c.replies);if(r)return r}return null};
-      who=findC(p?p.comments:[])||p;
+      who=findC(S.comments[id]||[])||p;
     }
     if(who){
       paintAvatarEl($('#userAv'),who.name,who.anon?'':who.avatar);
@@ -599,7 +619,7 @@ list.addEventListener('click',async e=>{
   if(act==='zoom'){
     const lb=document.createElement('div');
     lb.className='lightbox';
-    lb.innerHTML='<img src="'+esc(p.image)+'" alt="">';
+    lb.innerHTML='<img src="'+esc(p.image_url||p.image)+'" alt="">';
     lb.onclick=()=>lb.remove();
     document.body.appendChild(lb);
     return;
@@ -607,7 +627,7 @@ list.addEventListener('click',async e=>{
   if(act==='toggle'){
     if(S.open.has(id))S.open.delete(id);else S.open.add(id);
     render();
-    if(S.open.has(id)){const i=list.querySelector('[data-draft="'+id+'"]');if(i)i.focus()}
+    if(S.open.has(id)){loadComments(id);const i=list.querySelector('[data-draft="'+id+'"]');if(i)i.focus()}
     return;
   }
   if(act==='like'){
@@ -616,7 +636,7 @@ list.addEventListener('click',async e=>{
     p.likes=Math.max(0,p.likes+(was?-1:1));
     render();
     const r=await send({action:was?'unlike':'like',id});
-    if(!r.ok){toast('操作に失敗しました')}
+    if(!r.ok){toast(await errText(r,'操作に失敗しました'))}
     load();
     return;
   }
@@ -624,7 +644,7 @@ list.addEventListener('click',async e=>{
   if(act==='cancel'){S.editing=null;render();return}
   if(act==='save'){
     const v=cardEl.querySelector('.edit-area').value.trim();
-    if(!v&&!p.image){toast('本文を入力してください');return}
+    if(!v&&!(p.image_url||p.image)){toast('本文を入力してください');return}
     const r=await send({action:'edit',id,body:v});
     if(r.ok){S.editing=null;toast('保存しました')}else toast(await errText(r,'保存に失敗しました'));
     load();
@@ -716,7 +736,7 @@ $('#file').onchange=async e=>{
   if(!f.type.startsWith('image/')){toast('画像ファイルを選んでください');return}
   try{
     const url=await shrink(f);
-    if(url.length>1400000){toast('画像が大きすぎます');return}
+    if(url.length>400000){toast('画像が大きすぎます');return}
     setImage(url);
   }catch(err){toast('画像を読み込めませんでした')}
 };
@@ -725,17 +745,22 @@ function shrink(file){
     const u=URL.createObjectURL(file);
     const im=new Image();
     im.onload=()=>{
-      const max=1080;
-      const k=Math.min(1,max/Math.max(im.width,im.height));
-      const c=document.createElement('canvas');
-      c.width=Math.round(im.width*k);
-      c.height=Math.round(im.height*k);
-      const g=c.getContext('2d');
-      g.fillStyle='#fff';
-      g.fillRect(0,0,c.width,c.height);
-      g.drawImage(im,0,0,c.width,c.height);
       URL.revokeObjectURL(u);
-      res(c.toDataURL('image/jpeg',.82));
+      for(const max of [1080,800,600,480]){
+        const k=Math.min(1,max/Math.max(im.width,im.height));
+        const c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round(im.width*k));
+        c.height=Math.max(1,Math.round(im.height*k));
+        const g=c.getContext('2d');
+        g.fillStyle='#fff';
+        g.fillRect(0,0,c.width,c.height);
+        g.drawImage(im,0,0,c.width,c.height);
+        for(const q of [.82,.7,.55,.4]){
+          const url=c.toDataURL('image/jpeg',q);
+          if(url.length<=400000){res(url);return}
+        }
+      }
+      rej(new Error('big'));
     };
     im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};
     im.src=u;
