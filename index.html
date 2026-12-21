@@ -45,7 +45,7 @@ img.av{object-fit:cover;background:var(--hover)}
 .icon-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .count{margin-left:auto;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
 .count.warn{color:var(--shu)}
-.btn{border:1px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:4px;padding:9px 20px;font-size:15px;font-weight:700;transition:filter .12s,transform .05s}
+.btn{border:1px solid var(--ai);background:var(--ai);color:var(--ai-text);border-radius:4px;padding:9px 20px;font-size:15px;font-weight:700;transition:filter .12s,transform .05s}
 .btn:hover{filter:brightness(1.08)}
 .btn:active{filter:brightness(.94);transform:translateY(1px)}
 .btn:disabled{opacity:.45;cursor:default;filter:none}
@@ -185,8 +185,8 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 .log-filter-btn{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--rule);border-radius:4px;background:transparent;color:var(--ink);font-size:15px;font-weight:700;padding:0 14px;min-height:46px}
 .log-filter-btn:hover{background:var(--hover)}
 .log-filter-btn.open{background:var(--bar)}
-.log-filter-btn.active{border-color:var(--ink);color:var(--ink)}
-.log-filter-btn .dot{width:8px;height:8px;border-radius:50%;background:var(--ink);flex:none}
+.log-filter-btn.active{border-color:var(--ai);color:var(--ai)}
+.log-filter-btn .dot{width:8px;height:8px;border-radius:50%;background:var(--ai);flex:none}
 .log-filter-btn .dot[hidden]{display:none}
 .log-filter-btn .chev{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;flex:none}
 .log-filter-btn.open .chev{transform:rotate(180deg)}
@@ -202,7 +202,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 .log-tabs{display:flex;flex-wrap:wrap;gap:8px}
 .log-tab{border:1px solid var(--rule);border-radius:4px;background:transparent;color:var(--ink);font-size:15px;font-weight:700;padding:10px 16px;min-height:44px}
 .log-tab:hover{background:var(--hover);color:var(--ink)}
-.log-tab.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.log-tab.on{background:var(--ai);border-color:var(--ai);color:var(--ai-text)}
 .log-dates{display:flex;align-items:flex-end;gap:8px}
 .log-date-field{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .log-date-field span{font-size:13px;font-weight:700;color:var(--sub)}
