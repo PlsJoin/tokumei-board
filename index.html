@@ -167,9 +167,10 @@ header h1{font-size:17px;white-space:nowrap}
 .toast{max-width:calc(100vw - 32px);text-align:center}
 .dlg{padding:18px}
 }
-#logDlg{--lg-bg:#0e1218;--lg-panel:#151b23;--lg-panel2:#1a222d;--lg-line:#26313f;--lg-ink:#e8eef4;--lg-sub:#8b99a8;--lg-blue:#3b9eff;--lg-green:#3fb97f;--lg-amber:#e0a83c;--lg-red:#f0564f;--lg-teal:#2bb3a3;--lg-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;width:min(100vw,720px);height:min(100svh,900px);max-height:100svh;border:none;border-radius:0;background:var(--lg-bg);color:var(--lg-ink);padding:0;overflow:hidden}
-@media (min-width:721px){#logDlg{border:1px solid var(--lg-line);border-radius:12px;height:min(calc(100svh - 48px),900px)}}
-#logDlg::backdrop{background:rgba(4,8,14,.72)}
+#logDlg{position:fixed;inset:0;z-index:70;--lg-bg:#0e1218;--lg-panel:#151b23;--lg-panel2:#1a222d;--lg-line:#26313f;--lg-ink:#e8eef4;--lg-sub:#8b99a8;--lg-blue:#3b9eff;--lg-green:#3fb97f;--lg-amber:#e0a83c;--lg-red:#f0564f;--lg-teal:#2bb3a3;--lg-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;width:100%;height:100svh;background:var(--lg-bg);color:var(--lg-ink);overflow:hidden;overscroll-behavior:contain}
+#logDlg[hidden]{display:none}
+body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidden}
+@media (min-width:721px){.log-wrap{max-width:760px;margin:0 auto;border-left:1px solid var(--lg-line);border-right:1px solid var(--lg-line)}}
 .log-wrap{display:flex;flex-direction:column;height:100%;min-height:0}
 .log-head{flex:none;display:flex;align-items:center;gap:12px;padding:16px 18px 12px;border-bottom:1px solid var(--lg-line);background:var(--lg-bg)}
 .log-head .mark{width:34px;height:34px;flex:none;border:1px solid var(--lg-line);border-radius:8px;background:var(--lg-panel2);display:flex;align-items:center;justify-content:center;color:var(--lg-blue)}
@@ -178,7 +179,7 @@ header h1{font-size:17px;white-space:nowrap}
 .log-head .ttl .en{font-family:var(--lg-mono);font-size:10px;letter-spacing:.28em;color:var(--lg-blue);font-weight:700}
 .log-head h2{margin:0;font-size:18px;line-height:1.3}
 .log-count{font-family:var(--lg-mono);font-size:12px;color:var(--lg-sub);white-space:nowrap}
-.log-x{width:40px;height:40px;flex:none;border:1px solid var(--lg-line);border-radius:8px;background:transparent;color:var(--lg-sub);display:flex;align-items:center;justify-content:center}
+.log-x{flex:none;border:1px solid var(--lg-line);border-radius:8px;background:transparent;color:var(--lg-ink);display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;padding:9px 14px;min-height:42px}
 .log-x:hover{color:var(--lg-ink);background:var(--lg-panel2)}
 .log-x svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .log-tools{flex:none;padding:12px 18px;border-bottom:1px solid var(--lg-line);background:var(--lg-bg);display:flex;flex-direction:column;gap:10px}
@@ -194,12 +195,13 @@ header h1{font-size:17px;white-space:nowrap}
 .log-tab{flex:none;border:1px solid var(--lg-line);border-radius:999px;background:transparent;color:var(--lg-sub);font-size:13px;font-weight:700;padding:7px 14px;min-height:36px}
 .log-tab:hover{color:var(--lg-ink)}
 .log-tab.on{background:var(--lg-blue);border-color:var(--lg-blue);color:#ffffff}
-.log-dates{display:flex;align-items:center;gap:8px}
-.log-dates label{font-size:12px;color:var(--lg-sub);flex:none}
-.log-dates input{flex:1;min-width:0;border:1px solid var(--lg-line);border-radius:8px;background:var(--lg-panel);color:var(--lg-ink);color-scheme:dark;font:inherit;font-size:14px;padding:8px 10px;min-height:40px}
+.log-dates{display:flex;align-items:flex-end;gap:8px}
+.log-date-field{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.log-date-field span{font-size:12px;font-weight:700;color:var(--lg-sub)}
+.log-dates input{width:100%;min-width:0;border:1px solid var(--lg-line);border-radius:8px;background:var(--lg-panel);color:var(--lg-ink);color-scheme:dark;font:inherit;font-size:14px;padding:8px 10px;min-height:40px}
 .log-dates input:focus{outline:none;border-color:var(--lg-blue)}
-.log-dates .sep{color:var(--lg-sub);flex:none}
-.log-reset{flex:none;border:1px solid var(--lg-line);border-radius:8px;background:transparent;color:var(--lg-sub);font-size:13px;font-weight:700;padding:8px 12px;min-height:40px}
+.log-dates .sep{color:var(--lg-sub);flex:none;padding-bottom:12px}
+.log-reset{flex:none;margin-bottom:0;border:1px solid var(--lg-line);border-radius:8px;background:transparent;color:var(--lg-sub);font-size:13px;font-weight:700;padding:8px 12px;min-height:40px}
 .log-reset:hover{color:var(--lg-ink);background:var(--lg-panel2)}
 .log-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 18px 18px}
 .log-item{padding:14px 2px 14px 14px;border-bottom:1px solid var(--lg-line);border-left:3px solid var(--lg-line);margin-left:-3px}
@@ -236,7 +238,6 @@ header h1{font-size:17px;white-space:nowrap}
 .log-head{padding:14px 14px 10px}
 .log-tools{padding:10px 14px}
 .log-list{padding:4px 14px 16px}
-.log-dates label{display:none}
 }
 </style>
 </head>
@@ -355,9 +356,9 @@ header h1{font-size:17px;white-space:nowrap}
 </div>
 </dialog>
 
-<dialog id="logDlg">
+<div id="logDlg" hidden role="dialog" aria-modal="true" aria-label="管理者用ログ">
 <div class="log-wrap">
-<div class="log-head"><span class="mark"><svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg></span><div class="ttl"><div class="en">ADMIN LOG</div><h2>管理者用ログ</h2></div><span class="log-count" id="logCount"></span><button type="button" class="log-x" id="logClose" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="log-head"><span class="mark"><svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg></span><div class="ttl"><div class="en">ADMIN LOG</div><h2>管理者用ログ</h2></div><span class="log-count" id="logCount"></span><button type="button" class="log-x" id="logClose"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>戻る</button></div>
 <div class="log-tools">
 <div class="log-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="logQ" placeholder="ユーザー名・本文で検索" autocomplete="off"><button type="button" class="log-clear" id="logQClear" aria-label="検索を消す">×</button></div>
 <div class="log-tabs" id="logTabs" role="tablist">
@@ -369,11 +370,11 @@ header h1{font-size:17px;white-space:nowrap}
 <button type="button" class="log-tab" data-types="reply">返信</button>
 <button type="button" class="log-tab" data-types="admin_delete_post,admin_delete_comment">管理者削除</button>
 </div>
-<div class="log-dates"><label for="logFrom">期間</label><input id="logFrom" type="date" aria-label="開始日"><span class="sep">〜</span><input id="logTo" type="date" aria-label="終了日"><button type="button" class="log-reset" id="logReset">リセット</button></div>
+<div class="log-dates"><label class="log-date-field"><span>開始日</span><input id="logFrom" type="date"></label><span class="sep">〜</span><label class="log-date-field"><span>終了日</span><input id="logTo" type="date"></label><button type="button" class="log-reset" id="logReset">リセット</button></div>
 </div>
 <div class="log-list" id="logList"></div>
 </div>
-</dialog>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -919,8 +920,11 @@ async function loadLogs(append){
 }
 let logTimer=0;
 function logSearchSoon(){clearTimeout(logTimer);logTimer=setTimeout(()=>loadLogs(false),300)}
-$('#menuLogBtn').onclick=()=>{closeMenu();$('#logDlg').showModal();loadLogs(false)};
-$('#logClose').onclick=()=>$('#logDlg').close();
+function openLog(){$('#logDlg').hidden=false;document.body.classList.add('log-open');document.body.style.overflow='hidden';loadLogs(false)}
+function closeLog(){$('#logDlg').hidden=true;document.body.classList.remove('log-open');document.body.style.overflow=''}
+$('#menuLogBtn').onclick=()=>{closeMenu();openLog()};
+$('#logClose').onclick=closeLog;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#logDlg').hidden)closeLog()});
 $('#logQ').addEventListener('input',e=>{$('#logQClear').classList.toggle('show',!!e.target.value);logSearchSoon()});
 $('#logQClear').onclick=()=>{$('#logQ').value='';$('#logQClear').classList.remove('show');loadLogs(false);$('#logQ').focus()};
 $('#logTabs').addEventListener('click',e=>{
