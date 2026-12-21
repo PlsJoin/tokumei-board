@@ -229,11 +229,6 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 .log-diff .cap{font-size:13px;font-weight:700;color:var(--sub);margin-bottom:4px}
 .log-diff .txt{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:16px;line-height:1.8;color:var(--ink)}
 .log-note{font-size:13px;color:var(--sub);margin-top:8px}
-.log-actions{margin-top:10px}
-.log-reset-owner{border:1px solid var(--shu);border-radius:4px;background:transparent;color:var(--shu);font-size:13px;font-weight:700;padding:8px 12px;min-height:40px}
-.log-reset-owner:hover{background:var(--shu-soft)}
-.log-reset-owner:disabled{opacity:.5;cursor:default}
-.reset-target{font-size:16px;font-weight:700;overflow-wrap:anywhere}
 .log-state{padding:48px 16px;text-align:center;color:var(--sub);font-size:15px}
 .log-more{display:block;width:100%;margin:16px 0 4px;border:1px solid var(--rule);border-radius:4px;background:transparent;color:var(--ink);font-size:15px;font-weight:700;padding:12px;min-height:52px}
 .log-more:hover{background:var(--hover)}
@@ -363,14 +358,6 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 </div>
 </dialog>
 
-<dialog id="resetDlg">
-<div class="dlg">
-<h2>この投稿者のコードをリセットしますか?</h2>
-<p class="reset-target" id="resetTarget"></p>
-<p class="hint" style="font-size:14px;line-height:1.8">古い引き継ぎコードでは、このアカウントに入れなくなります。投稿とコメントは残りますが、本人は編集・削除できなくなります。プロフィールも引き継げません。この操作は取り消せません。</p>
-<div class="foot"><button type="button" class="btn ghost small" id="resetCancel">キャンセル</button><button type="button" class="btn danger small" id="resetExec">リセットする</button></div>
-</div>
-</dialog>
 
 <div id="logDlg" hidden role="dialog" aria-modal="true" aria-label="管理者用ログ">
 <div class="log-wrap">
@@ -385,7 +372,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <button type="button" class="log-tab" data-types="delete,delcomment">削除</button>
 <button type="button" class="log-tab" data-types="comment">コメント</button>
 <button type="button" class="log-tab" data-types="reply">返信</button>
-<button type="button" class="log-tab" data-types="admin_delete_post,admin_delete_comment,admin_reset_owner">管理者操作</button>
+<button type="button" class="log-tab" data-types="admin_delete_post,admin_delete_comment">管理者操作</button>
 </div>
 <div class="log-dates"><label class="log-date-field"><span>開始日</span><input id="logFrom" type="date"></label><span class="sep">〜</span><label class="log-date-field"><span>終了日</span><input id="logTo" type="date"></label><button type="button" class="log-reset" id="logReset">条件を消す</button></div>
 </div>
@@ -879,7 +866,7 @@ $('#adminLogoutBtn').onclick=async()=>{
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logout',admin_token:adminToken()})})}catch(e){}
   localStorage.removeItem('adminToken');S.admin=false;paintAdmin();$('#adminDlg').close();toast('ログアウトしました');load();
 };
-const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除',admin_delete_comment:'管理者削除',admin_reset_owner:'コードリセット'};
+const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除',admin_delete_comment:'管理者削除'};
 const LOG_PAGE=50;
 let logTypes='',logOffset=0,logBusy=false,logSeq=0,logShown=0,logPending=null;
 function logClass(t){return t&&t.indexOf('admin_')===0?'t-admin':'t-'+(t||'')}
@@ -898,8 +885,7 @@ function logItemHtml(l){
     bodyHtml='<div class="log-body">'+esc(l.body||'')+'</div>';
   }
   const dispName=l.anon?'匿名':(l.name||'匿名');
-  const resetBtn=(l.owner&&l.type!=='admin_reset_owner')?'<div class="log-actions"><button type="button" class="log-reset-owner" data-owner="'+esc(l.owner)+'" data-name="'+esc(dispName)+'" data-log="'+l.id+'">この投稿者のコードをリセット</button></div>':'';
-  return '<div class="log-item '+logClass(l.type)+'"><div class="log-meta"><span class="log-badge">'+esc(LOG_LABELS[l.type]||l.type||'')+'</span><span class="log-name">'+esc(dispName)+'</span>'+(l.actor_admin?'<span class="log-anon">管理者操作</span>':'')+'<span class="log-time">'+esc(fmtTime(l.created_at))+'</span></div><div class="log-ids">'+esc(ids.join(' / '))+'</div>'+bodyHtml+(detail?'<div class="log-note">'+esc(detail)+'</div>':'')+resetBtn+'</div>';
+  return '<div class="log-item '+logClass(l.type)+'"><div class="log-meta"><span class="log-badge">'+esc(LOG_LABELS[l.type]||l.type||'')+'</span><span class="log-name">'+esc(dispName)+'</span>'+(l.actor_admin?'<span class="log-anon">管理者操作</span>':'')+'<span class="log-time">'+esc(fmtTime(l.created_at))+'</span></div><div class="log-ids">'+esc(ids.join(' / '))+'</div>'+bodyHtml+(detail?'<div class="log-note">'+esc(detail)+'</div>':'')+'</div>';
 }
 async function loadLogs(append){
   if(logBusy){logPending=append;return}
@@ -969,39 +955,6 @@ $('#logReset').onclick=()=>{
   for(const t of document.querySelectorAll('.log-tab'))t.classList.toggle('on',!t.dataset.types);
   paintLogFilter();
   loadLogs(false);
-};
-let resetTargetOwner='';
-$('#logList').addEventListener('click',e=>{
-  const b=e.target.closest('.log-reset-owner');
-  if(!b)return;
-  resetTargetOwner=b.dataset.owner||'';
-  $('#resetTarget').textContent=(b.dataset.name||'匿名')+'（ログ番号 '+b.dataset.log+'）';
-  $('#resetDlg').showModal();
-});
-$('#resetCancel').onclick=()=>$('#resetDlg').close();
-$('#resetExec').onclick=async()=>{
-  if(!resetTargetOwner)return;
-  const btn=$('#resetExec');
-  btn.disabled=true;
-  try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_reset_owner',admin_token:adminToken(),target_owner:resetTargetOwner})});
-    const data=await r.json().catch(()=>({}));
-    if(r.ok){
-      $('#resetDlg').close();
-      toast('「'+(data.name||'匿名')+'」のコードをリセットしました');
-      resetTargetOwner='';
-      loadLogs(false);
-      load();
-    }else if(r.status===404){
-      $('#resetDlg').close();
-      toast('すでにリセット済みか、対象が見つかりません');
-      resetTargetOwner='';
-      loadLogs(false);
-    }else{
-      toast('リセットに失敗しました');
-    }
-  }catch(e){toast('リセットに失敗しました')}
-  btn.disabled=false;
 };
 $('#anonMode').checked=isAnon();
 paintMe();

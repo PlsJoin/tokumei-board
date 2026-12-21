@@ -220,7 +220,7 @@ export async function onRequestPost({request,env}){
     if(from){cond.push('created_at>=?');binds.push(from)}
     if(to){cond.push('created_at<=?');binds.push(to.length===10?to+' 23:59':to)}
     const where=cond.length?' where '+cond.join(' and '):'';
-    const rows=(await db0.prepare('select id,type,post_id,comment_id,owner,name,anon,body,detail,actor_admin,created_at from logs'+where+' order by id desc limit ? offset ?').bind(...binds,limit,offset).all()).results;
+    const rows=(await db0.prepare('select id,type,post_id,comment_id,name,anon,body,detail,actor_admin,created_at from logs'+where+' order by id desc limit ? offset ?').bind(...binds,limit,offset).all()).results;
     return json({ok:true,logs:rows});
   }
   if(d.action==='admin_delete_post'||d.action==='admin_delete_comment'){
@@ -243,42 +243,6 @@ export async function onRequestPost({request,env}){
       await db0.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) delete from comments where id in (select id from tree)').bind(aid).run();
     }
     return json({ok:true});
-  }
-  if(d.action==='admin_reset_owner'){
-    if(!(await isAdminBody(d,env))&&!(await isAdmin(request,env)))return json({error:'forbidden'},403);
-    const target=String(d.target_owner||'');
-    if(!/^[0-9a-f]{64}$/.test(target))return json({error:'target'},400);
-    const prof=await db0.prepare('select owner,name,avatar,anon,bio from profiles where owner=?').bind(target).first();
-    const pc=await db0.prepare('select count(*) as c from posts where owner=?').bind(target).first();
-    const cc=await db0.prepare('select count(*) as c from comments where owner=?').bind(target).first();
-    const lc=await db0.prepare('select count(*) as c from likes where owner=?').bind(target).first();
-    const postCount=pc?pc.c:0;
-    const commentCount=cc?cc.c:0;
-    const likeCount=lc?lc.c:0;
-    if(!prof&&!postCount&&!commentCount&&!likeCount)return json({error:'notfound'},404);
-    let dispName=prof?(prof.anon?'匿名':(prof.name||'匿名')):'';
-    let dispAvatar=prof?(prof.anon?'':(prof.avatar||'')):'';
-    let dispAnon=prof?(prof.anon?1:0):null;
-    if(!prof){
-      const latest=await db0.prepare('select name,anon from posts where owner=? order by id desc limit 1').bind(target).first()
-        ||await db0.prepare('select name,anon from comments where owner=? order by id desc limit 1').bind(target).first();
-      dispName=latest?(latest.anon?'匿名':(latest.name||'匿名')):'匿名';
-      dispAnon=latest?(latest.anon?1:0):0;
-    }
-    const orphan=await hash([...crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,'0')).join(''));
-    const stmts=[];
-    if(prof){
-      stmts.push(db0.prepare('update posts set owner=?, name=?, avatar=?, anon=? where owner=?').bind(orphan,dispName,dispAvatar,dispAnon,target));
-      stmts.push(db0.prepare('update comments set owner=?, name=?, avatar=?, anon=? where owner=?').bind(orphan,dispName,dispAvatar,dispAnon,target));
-    }else{
-      stmts.push(db0.prepare('update posts set owner=? where owner=?').bind(orphan,target));
-      stmts.push(db0.prepare('update comments set owner=? where owner=?').bind(orphan,target));
-    }
-    stmts.push(db0.prepare('update likes set owner=? where owner=?').bind(orphan,target));
-    stmts.push(db0.prepare('delete from profiles where owner=?').bind(target));
-    await db0.batch(stmts);
-    await addLog(db0,'admin_reset_owner',null,null,target,dispName,dispAnon,'','引き継ぎコードをリセット（投稿'+postCount+'件・コメント'+commentCount+'件）',1);
-    return json({ok:true,name:dispName,posts:postCount,comments:commentCount});
   }
   const k=String(d.key||'');
   if(k.length<16)return json({error:'key'},400);
