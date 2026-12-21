@@ -276,7 +276,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <textarea id="text" maxlength="500" rows="3" placeholder="困っていること、聞きたいことを書く"></textarea>
 <div class="preview" id="preview" hidden><img id="previewImg" alt=""><button type="button" id="rmImg" aria-label="画像を外す">×</button></div>
 <div class="tools">
-<button type="button" class="icon-btn" id="imgBtn" aria-label="画像を追加"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg></button>
+<button type="button" class="icon-btn" id="imgBtn" aria-label="画像を追加" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg></button>
 <input type="file" id="file" accept="image/*" hidden>
 <span class="count" id="count">0 / 500</span>
 <button class="btn" id="postBtn">投稿</button>
@@ -779,15 +779,15 @@ $('#composeToggle').onclick=()=>setCompose($('#composeBody').hidden);
 const confirmDlg=$('#confirmDlg');
 $('#postBtn').onclick=()=>{
   const v=text.value.trim();
-  if(!v&&!S.image){toast('本文か画像を入れてください');return}
+  if(!v&&!(S.admin&&S.image)){toast('本文を入力してください');return}
   const anon=isAnon();
   const n=anon?'匿名':getName();
   paintAvatarEl($('#confirmAv'),n,anon?'':getAvatar());
   $('#confirmName').textContent=n;
   $('#confirmBody').innerHTML=richText(v);
   const img=$('#confirmImg');
-  img.hidden=!S.image;
-  img.src=S.image||'';
+  img.hidden=!(S.admin&&S.image);
+  img.src=(S.admin&&S.image)||'';
   confirmDlg.showModal();
 };
 $('#confirmCancel').onclick=()=>confirmDlg.close();
@@ -795,7 +795,7 @@ $('#confirmPost').onclick=async()=>{
   const v=text.value.trim();
   const btn=$('#confirmPost');
   btn.disabled=true;
-  const r=await send({action:'post',body:v,image:S.image});
+  const r=await send({action:'post',body:v,image:S.admin?S.image:''});
   btn.disabled=false;
   if(r.ok){
     confirmDlg.close();
@@ -906,6 +906,9 @@ function paintAdmin(){
   if(mb)mb.textContent=inn?'管理者ログアウト':'管理者ログイン';
   const lb=$('#menuLogBtn');
   if(lb)lb.hidden=!inn;
+  const ib=$('#imgBtn');
+  if(ib)ib.hidden=!inn;
+  if(!inn&&S.image){S.image='';const pv=$('#preview');if(pv)pv.hidden=true;const pi=$('#previewImg');if(pi)pi.src='';const fl=$('#file');if(fl)fl.value=''}
 }
 $('#adminLoginBtn').onclick=async()=>{
   const pw=$('#adminPw').value;

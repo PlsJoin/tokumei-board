@@ -402,6 +402,7 @@ export async function onRequestPost({request,env}){
   if(d.action==='post'){
     const body=String(d.body||'').trim().slice(0,500);
     const image=String(d.image||'');
+    if(image&&!adminExempt)return json({error:'image_forbidden',message:'画像投稿は管理者のみです'},400);
     if(!body&&!image)return json({error:'empty'},400);
     if(ngCheck(body))return ngError();
     if(image&&!validateImageDataUrl(image,MAX_IMAGE_BYTES))return json({error:'image',message:'画像はJPEG・PNG・WebP・GIFの300KBまでです'},400);
