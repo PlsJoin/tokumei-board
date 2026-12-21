@@ -65,6 +65,9 @@ img.av{object-fit:cover;background:var(--hover)}
 .own button:hover{background:var(--hover);color:var(--ink)}
 .own button.d:hover{color:var(--shu)}
 .body{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:15px;line-height:1.7;margin-top:2px}
+.body a,.me-bio a,.user-bio a,.confirm-body a{color:var(--ai);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;word-break:break-word}
+.body a:visited,.me-bio a:visited,.user-bio a:visited,.confirm-body a:visited{color:var(--ai)}
+.body a:focus-visible,.me-bio a:focus-visible,.user-bio a:focus-visible,.confirm-body a:focus-visible{outline:2px solid var(--ai);outline-offset:2px;border-radius:2px}
 .pic{display:block;margin-top:12px;max-width:100%;width:auto;height:auto;max-height:420px;border-radius:4px;border:1px solid var(--rule);cursor:zoom-in;object-fit:cover;background:var(--hover)}
 .edit-area{width:100%;margin-top:6px;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;line-height:1.7;padding:10px 12px;resize:vertical;min-height:84px}
 .row{display:flex;gap:8px;margin-top:8px}
@@ -104,8 +107,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .name-btn{border:none;background:transparent;padding:0;font:inherit;font-size:15px;font-weight:700;cursor:pointer;color:inherit;text-align:left}
 .name-btn:hover{text-decoration:underline}
 .menu-profile .who{min-width:0;flex:1}
-.me-bio{font-size:12px;color:var(--sub);white-space:pre-wrap;word-break:break-word;margin-top:2px;line-height:1.5}
-.user-bio{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.8}
+.me-bio{font-size:12px;color:var(--sub);white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;margin-top:2px;line-height:1.5}
+.user-bio{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:14px;line-height:1.8}
 .user-bio:empty{display:none}
 .dlg .hint{font-size:12px;color:var(--sub);margin:6px 0 0}
 .dlg .sec{border-top:1px solid var(--rule);padding-top:16px;display:flex;flex-direction:column;gap:12px}
@@ -123,7 +126,7 @@ label.anon-row{display:flex;align-items:center;justify-content:flex-start;gap:10
 .anon-row .t{font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}
 .anon-row .d{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .admin-badge{font-family:inherit;font-size:12px;font-weight:700;color:var(--shu);border:1px solid var(--shu);border-radius:4px;padding:1px 7px}
-.confirm-body{white-space:pre-wrap;word-break:break-word;font-size:15px;border:1px solid var(--rule);border-radius:4px;padding:12px;background:var(--panel)}
+.confirm-body{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:15px;border:1px solid var(--rule);border-radius:4px;padding:12px;background:var(--panel)}
 .confirm-body:empty{display:none}
 .confirm-img{max-width:100%;border-radius:4px}
 .confirm-img[hidden]{display:none}
@@ -395,6 +398,34 @@ const ICON={
 };
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function trimUrl(url){
+  let end=url.length;
+  while(end>0){
+    const ch=url[end-1];
+    if('.,!?;:'.includes(ch)){end--;continue}
+    const pairs={')':'(',']':'['};
+    if(pairs[ch]){
+      const part=url.slice(0,end);
+      const opens=part.split(pairs[ch]).length-1;
+      const closes=part.split(ch).length-1;
+      if(closes>opens){end--;continue}
+    }
+    break;
+  }
+  return url.slice(0,end);
+}
+function richText(s){
+  const text=String(s==null?'':s);
+  const re=/https?:\/\/[A-Za-z0-9\[][A-Za-z0-9\-._~:/?#\[\]@!$&()*+,;=%]*/gi;
+  let out='',last=0;
+  for(const m of text.matchAll(re)){
+    const url=trimUrl(m[0]);
+    out+=esc(text.slice(last,m.index));
+    out+='<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+'</a>';
+    last=m.index+url.length;
+  }
+  return out+esc(text.slice(last));
+}
 
 function fmtTime(v){
   const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
@@ -439,7 +470,7 @@ function paintMe(){
   const av=anon?'':getAvatar();
   $('#meName').textContent=n;
   const mb=$('#meBio');
-  if(mb){const bio=anon?'':getBio();mb.textContent=bio;mb.hidden=!bio}
+  if(mb){const bio=anon?'':getBio();mb.innerHTML=richText(bio);mb.hidden=!bio}
   paintAvatarEl($('#meAv'),n,av);
   paintAvatarEl($('#cAv'),n,av);
 }
@@ -503,7 +534,7 @@ function commentHtml(c,postId){
   const d=S.rdrafts[c.id]||'';
   let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><button type="button" class="name-btn" data-act="profile" data-cid="'+c.id+'">'+esc(c.name)+'</button><span class="t">'+esc(fmtTime(c.created_at))+(c.edited?' 編集済み':'')+'</span>'+
     ((c.mine||S.admin)?'<span class="own"><button class="d" data-act="delcm" data-cid="'+c.id+'">削除</button></span>':'')+
-    '</div><div class="body">'+esc(c.body)+'</div>'+
+    '</div><div class="body">'+richText(c.body)+'</div>'+
     '<button class="cm-toggle" data-act="togglecm" data-cid="'+c.id+'">返信 '+n+'件</button>';
   if(open){
     h+='<div class="replies">'+(c.replies||[]).map(r=>commentHtml(r,postId)).join('')+
@@ -525,7 +556,7 @@ function card(p){
   const own=!editing&&((p.mine||S.admin))?'<span class="own">'+(p.mine?'<button data-act="edit">編集</button>':'')+'<button class="d" data-act="del">削除</button></span>':'';
   const body=editing
     ?'<textarea class="edit-area" maxlength="500">'+esc(p.body)+'</textarea><div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div>'
-    :(p.body?'<div class="body">'+esc(p.body)+'</div>':'');
+    :(p.body?'<div class="body">'+richText(p.body)+'</div>':'');
   return '<article class="card" data-id="'+p.id+'">'+avatar(p.name,false,p.avatar)+'<div class="main">'+
     '<div class="head"><button type="button" class="name-btn" data-act="profile">'+esc(p.name)+'</button><span class="t">'+esc(fmtTime(p.created_at))+(p.edited?' 編集済み':'')+'</span>'+own+'</div>'+
     body+
@@ -560,7 +591,7 @@ list.addEventListener('click',async e=>{
     if(who){
       paintAvatarEl($('#userAv'),who.name,who.anon?'':who.avatar);
       $('#userName').textContent=who.name;
-      $('#userBio').textContent=who.anon?'':(who.bio||'');
+      $('#userBio').innerHTML=richText(who.anon?'':(who.bio||''));
       $('#userDlg').showModal();
     }
     return;
@@ -726,7 +757,7 @@ $('#postBtn').onclick=()=>{
   const n=anon?'匿名':getName();
   paintAvatarEl($('#confirmAv'),n,anon?'':getAvatar());
   $('#confirmName').textContent=n;
-  $('#confirmBody').textContent=v;
+  $('#confirmBody').innerHTML=richText(v);
   const img=$('#confirmImg');
   img.hidden=!S.image;
   img.src=S.image||'';
