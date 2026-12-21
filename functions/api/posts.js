@@ -9,6 +9,31 @@ const NG_PATTERNS=[
   /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
   /0\d{1,4}[-\s]?\d{1,4}[-\s]?\d{3,4}/
 ];
+const NG_SHORT=['しね','ころす','えた','きえろ'];
+function ngShortCheck(norm){
+  const stripped=norm.replace(/[\s、。！？!?・…ー~〜「」『』（）()]/g,'');
+  for(const w of NG_SHORT){
+    if(stripped===w)return true;
+    let i=norm.indexOf(w);
+    while(i>=0){
+      const prev=i>0?norm[i-1]:'';
+      const next=norm[i+w.length]||'';
+      const prevBoundary=!prev||/[\s、。！？!?・…「」『』（）()]/.test(prev);
+      const nextBoundary=!next||/[\s、。！？!?・…「」『』（）()ぞよな]/.test(next);
+      if(w==='えた'){
+        if(prevBoundary&&nextBoundary)return true;
+      }else if(w==='しね'){
+        if(prevBoundary)return true;
+        if(nextBoundary&&!/[すたかし]/.test(prev))return true;
+      }else{
+        if(prevBoundary)return true;
+        if(nextBoundary&&!/[と]/.test(prev))return true;
+      }
+      i=norm.indexOf(w,i+1);
+    }
+  }
+  return false;
+}
 function ngCheck(text){
   const t=String(text||'');
   if(!t)return false;
@@ -16,6 +41,7 @@ function ngCheck(text){
   const urls=t.match(/https?:\/\//gi);
   if(urls&&urls.length>=3)return true;
   const norm=t.normalize('NFKC').toLowerCase();
+  if(ngShortCheck(norm))return true;
   const isKana=c=>/[ァ-ヶ]/.test(c||'');
   const isJa=c=>/[ぁ-んァ-ヶ一-龠]/.test(c||'');
   for(const w of NG_WORDS){
