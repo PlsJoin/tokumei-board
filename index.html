@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>匿名掲示板</title>
 <style>
-:root{--desk:#ffffff;--paper:#ffffff;--panel:#ffffff;--ink:#111111;--sub:#666666;--rule:#e0e0e0;--ai:#3a3a3c;--ai-text:#ffffff;--ai-soft:#f2f2f2;--shu:#c62828;--shu-soft:#fdecea;--hover:#f7f7f8;--bar:#f2f2f2;--switch-off:#e9e9ea}
-@media (prefers-color-scheme:dark){:root{--desk:#000000;--paper:#111111;--panel:#1a1a1a;--ink:#eeeeee;--sub:#999999;--rule:#333333;--ai:#48484c;--ai-text:#ffffff;--ai-soft:#222222;--shu:#ff6b60;--shu-soft:#3a1d1a;--hover:#1d1d1f;--bar:#222222;--switch-off:#39393d}}
+:root{--desk:#ffffff;--paper:#ffffff;--panel:#ffffff;--ink:#111111;--sub:#666666;--rule:#e0e0e0;--ai:#007aff;--ai-text:#ffffff;--ai-soft:#f2f2f2;--shu:#c62828;--shu-soft:#fdecea;--hover:#f7f7f8;--bar:#f2f2f2;--switch-off:#e9e9ea}
+@media (prefers-color-scheme:dark){:root{--desk:#000000;--paper:#111111;--panel:#1a1a1a;--ink:#eeeeee;--sub:#999999;--rule:#333333;--ai:#0a84ff;--ai-text:#ffffff;--ai-soft:#222222;--shu:#ff6b60;--shu-soft:#3a1d1a;--hover:#1d1d1f;--bar:#222222;--switch-off:#39393d}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
 html,body{overflow-x:clip;overscroll-behavior-y:none}
@@ -22,7 +22,7 @@ header h1{display:flex;align-items:center;gap:8px;font-size:18px;margin:0;font-w
 .av{width:40px;height:40px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px;user-select:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 .av.s{width:30px;height:30px;font-size:13px;border-radius:50%}
 img.av{object-fit:cover;background:var(--hover)}
-.compose-box{position:sticky;top:56px;z-index:9;border-bottom:1px solid var(--rule);background:var(--paper);max-height:calc(100svh - 56px);overflow-y:auto;transform:translateZ(0);overscroll-behavior:contain;padding:10px 16px}
+.compose-box{position:sticky;top:56px;z-index:9;border-bottom:1px solid var(--rule);background:var(--bar);max-height:calc(100svh - 56px);overflow-y:auto;transform:translateZ(0);overscroll-behavior:contain;padding:10px 16px}
 .compose-head{width:100%;display:flex;align-items:center;gap:8px;border:none;background:transparent;padding:0 2px;min-height:44px;font-size:15px;font-weight:700;text-align:left;color:var(--ink)}
 .compose-head .pen{width:20px;height:20px;display:flex;align-items:center;justify-content:center;flex:none;color:var(--sub)}
 .compose-head .pen svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
