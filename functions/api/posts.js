@@ -413,7 +413,7 @@ export async function onRequestPost({request,env}){
       const regAdmin=(await isAdminBody(d,env))||(await isAdmin(request,env));
       if(!regAdmin){
         const dayRow=await db0.prepare('select count(*) as c from rate_events where bucket=? and at>?').bind('register_day:ip:'+ipHash0,Date.now()-24*3600*1000).first();
-        if(dayRow&&dayRow.c>=3)return json({error:'register_limit',message:'登録の上限に達しています。時間をおいてください（同じ回線からは1日3件までです）'},429);
+        if(dayRow&&dayRow.c>=1)return json({error:'register_limit',message:'登録の上限に達しています。時間をおいてください（同じ回線からは1日1件までです）'},429);
       }
       const hit=await checkRate(db0,[
         {bucket:'register:ip:'+ipHash0,limit:5,windowMs:3600*1000,label:'アカウント登録'},

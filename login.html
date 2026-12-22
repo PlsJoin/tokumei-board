@@ -14,9 +14,7 @@ main{width:100%;max-width:680px;margin:0 auto;min-height:100svh;border-left:1px 
 header{display:flex;align-items:center;height:56px;padding:0 16px;border-bottom:1px solid var(--rule)}
 header a{color:var(--ink);text-decoration:none;font-size:18px;font-weight:700}
 .wrap{padding:28px 20px 40px;max-width:440px;margin:0 auto}
-h1{font-size:30px;margin:0 0 8px;letter-spacing:.02em}
-.band{height:8px;background:var(--ai)}
-.badge{display:inline-block;font-size:12px;font-weight:700;color:#ffffff;background:var(--ai);border-radius:999px;padding:3px 12px;margin-bottom:12px}
+h1{font-size:22px;margin:0 0 8px}
 
 .hint{font-size:13px;color:var(--sub);margin:0 0 20px;line-height:1.7}
 form{display:flex;flex-direction:column;gap:16px}
@@ -48,13 +46,11 @@ input:disabled{opacity:.55}
 </head>
 <body>
 <main>
-<div class="band" aria-hidden="true"></div>
 <header><a href="index.html">匿名掲示板</a></header>
 <div class="wrap">
 <div id="loginMain">
-<span class="badge">登録済みの方</span>
 <h1>ログイン</h1>
-<p class="hint">すでにアカウントを持っている人の画面です。登録済みのログインIDとパスワードを入れてください。別の端末でも同じ垢として使えます。ログインは任意で、しなくても匿名で投稿できます。</p>
+<p class="hint">登録済みのアカウントでログインします。ログインは任意で、しなくても匿名で投稿できます。</p>
 <div class="logged-in" id="loggedInBox" hidden></div>
 <form id="loginForm" novalidate>
 <div class="form-error" id="error" role="alert" hidden></div>
