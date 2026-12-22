@@ -305,7 +305,7 @@ export async function onRequestGet({request,env}){
   const profiles=await loadProfiles(db,posts.map(p=>p.owner));
   let meAnon=null;
   let meProfile=null;
-  if(me){
+  if(account&&me){
     const mine=await db.prepare('select name,avatar,anon,bio from profiles where owner=?').bind(me).first();
     if(mine){meAnon=!!mine.anon;meProfile={name:mine.name||'匿名',avatar:mine.avatar||'',bio:mine.bio||'',anon:!!mine.anon}}
   }
@@ -467,11 +467,12 @@ export async function onRequestPost({request,env}){
   if(k.length<16)return json({error:'key'},400);
   let me=await hash(k);
   const account=await accountFromToken(db0,d.account_token||request.headers.get('x-account-token')||'');
+  if(['rename','set_anon','transfer'].includes(d.action)&&!account)return json({error:'login_required',message:'この操作はログインが必要です'},401);
   if(account)me=account.owner;
-  const anon=d.anon?1:0;
-  const realName=String(d.name||'').trim().slice(0,20)||'匿名';
-  const realAvatar=String(d.avatar||'');
-  const bio=String(d.bio||'').trim().slice(0,100);
+  const anon=account?(d.anon?1:0):1;
+  const realName=account?(String(d.name||'').trim().slice(0,20)||'匿名'):'匿名';
+  const realAvatar=account?String(d.avatar||''):'';
+  const bio=account?String(d.bio||'').trim().slice(0,100):'';
   const name=realName;
   const avatar=realAvatar;
   const syncsProfile=['post','comment','rename','set_anon'].includes(d.action);
@@ -499,20 +500,31 @@ export async function onRequestPost({request,env}){
       {bucket:'transfer:ip:'+ipHash,limit:5,windowMs:3600*1000,label:'引き継ぎ'}
     ]);
     if(hit)return rateError(hit);
-    const prof=await db.prepare('select name,anon from profiles where owner=?').bind(me).first();
-    const pc=await db.prepare('select count(*) as c from posts where owner=?').bind(me).first();
-    const cc=await db.prepare('select count(*) as c from comments where owner=?').bind(me).first();
-    const lc=await db.prepare('select count(*) as c from likes where owner=?').bind(me).first();
+    const source=await hash(k);
+    const bound=await db.prepare('select login_id from accounts where owner=?').bind(source).first();
+    if(bound&&bound.login_id!==account.login_id)return json({error:'forbidden',message:'この引き継ぎコードは別のアカウントに紐付いています'},403);
+    const prof=await db.prepare('select name,anon from profiles where owner=?').bind(source).first();
+    const ownProf=source===account.owner?prof:await db.prepare('select name,anon from profiles where owner=?').bind(account.owner).first();
+    const pc=await db.prepare('select count(*) as c from posts where owner=?').bind(source).first();
+    const cc=await db.prepare('select count(*) as c from comments where owner=?').bind(source).first();
+    const lc=await db.prepare('select count(*) as c from likes where owner=?').bind(source).first();
     const newKey=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
     const newOwner=await hash(newKey);
-    await db.batch([
-      db.prepare('update profiles set owner=? where owner=?').bind(newOwner,me),
-      db.prepare('update posts set owner=? where owner=?').bind(newOwner,me),
-      db.prepare('update comments set owner=? where owner=?').bind(newOwner,me),
-      db.prepare('update likes set owner=? where owner=?').bind(newOwner,me)
-    ]);
-    if(account&&account.owner===me)await db.prepare('update accounts set owner=? where login_id=?').bind(newOwner,account.login_id).run();
-    await addLog(db,'account_delete',null,null,me,prof?prof.name:realName,prof?prof.anon:anon,'','引き継ぎに伴う旧垢削除 投稿'+(pc?pc.c:0)+'件 コメント'+(cc?cc.c:0)+'件 いいね'+(lc?lc.c:0)+'件 プロフィール'+(prof?'あり':'なし')+'（投稿・コメントは新垢へ付け替え）',0);
+    const stmts=[
+      db.prepare('update posts set owner=? where owner in (?,?)').bind(newOwner,source,account.owner),
+      db.prepare('update comments set owner=? where owner in (?,?)').bind(newOwner,source,account.owner),
+      db.prepare('insert or ignore into likes (post_id,owner) select post_id,? from likes where owner in (?,?)').bind(newOwner,source,account.owner),
+      db.prepare('delete from likes where owner in (?,?)').bind(source,account.owner)
+    ];
+    if(prof){
+      if(source!==account.owner)stmts.push(db.prepare('delete from profiles where owner=?').bind(account.owner));
+      stmts.push(db.prepare('update profiles set owner=? where owner=?').bind(newOwner,source));
+    }else if(ownProf){
+      stmts.push(db.prepare('update profiles set owner=? where owner=?').bind(newOwner,account.owner));
+    }
+    await db.batch(stmts);
+    await db.prepare('update accounts set owner=? where login_id=?').bind(newOwner,account.login_id).run();
+    await addLog(db,'account_delete',null,null,source,prof?prof.name:realName,prof?prof.anon:anon,'','引き継ぎに伴う旧垢削除 投稿'+(pc?pc.c:0)+'件 コメント'+(cc?cc.c:0)+'件 いいね'+(lc?lc.c:0)+'件 プロフィール'+(prof?'あり':'なし')+'（ログイン中アカウントへ付け替え）',0);
     return json({ok:true,new_key:newKey});
   }
 
@@ -538,7 +550,7 @@ export async function onRequestPost({request,env}){
     }
     const hit=await rate(rules);
     if(hit)return rateError(hit);
-    await ensureProfile();
+    if(account)await ensureProfile();
     const ins=await db.prepare('insert into posts (owner,name,body,image,avatar,anon,likes,created_at) values (?,?,?,?,?,?,0,?) returning id').bind(me,name,body,image,avatar,anon,jst()).first();
     await addLog(db,'post',ins?ins.id:null,null,me,name,anon,body,image?'画像あり':'',0);
     return json({ok:true});
@@ -612,7 +624,7 @@ export async function onRequestPost({request,env}){
       {bucket:'comment:ip:'+ipHash,limit:20,windowMs:60*1000,label:'コメント'}
     ]);
     if(hit)return rateError(hit);
-    await ensureProfile();
+    if(account)await ensureProfile();
     const cins=await db.prepare('insert into comments (post_id,parent_id,owner,name,body,avatar,anon,created_at) values (?,?,?,?,?,?,?,?) returning id').bind(id,parentId,me,name,body,avatar,anon,jst()).first();
     await addLog(db,parentId?'reply':'comment',id,cins?cins.id:null,me,name,anon,body,parentId?'返信先コメントID '+parentId:'',0);
     return json({ok:true});
