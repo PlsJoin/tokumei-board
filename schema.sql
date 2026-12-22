@@ -31,17 +31,6 @@ create table if not exists likes (
   primary key (post_id, owner)
 );
 
-create table if not exists sessions (
-  token_hash text primary key,
-  expires_at integer not null
-);
-
-create table if not exists login_fails (
-  id integer primary key autoincrement,
-  ip text,
-  at integer not null
-);
-
 create table if not exists profiles (
   owner text primary key,
   name text,

@@ -138,7 +138,7 @@ $('#registerForm').addEventListener('submit',async e=>{
   busy=true;
   setDisabled(true);
   try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'account_register',login_id:id,password:pw,key:ownerKey(),admin_token:localStorage.getItem('adminToken')||''})});
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'account_register',login_id:id,password:pw,key:ownerKey(),account_token:localStorage.getItem('accountToken')||''})});
     const data=await r.json().catch(()=>({}));
     if(r.ok&&data.token){
       localStorage.setItem('accountToken',data.token);
@@ -154,7 +154,7 @@ $('#registerForm').addEventListener('submit',async e=>{
       $('#transition').hidden=false;
       await Promise.all([
         new Promise(resolve=>setTimeout(resolve,2000)),
-        fetch(API,{headers:{'x-owner-key':ownerKey(),'x-admin-token':localStorage.getItem('adminToken')||'','x-account-token':data.token}}).catch(()=>null)
+        fetch(API,{headers:{'x-owner-key':ownerKey(),'x-account-token':data.token}}).catch(()=>null)
       ]);
       location.replace('index.html');
       return;

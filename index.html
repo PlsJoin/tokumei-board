@@ -306,7 +306,6 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <button type="button" class="menu-item" id="codeBtn" hidden><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 4l3 3M14 7l3 3"/></svg>引き継ぎコード</button>
 <label class="anon-row" id="anonRow" hidden><input type="checkbox" id="anonMode" role="switch"><span class="switch" aria-hidden="true"></span><span class="txt"><span class="t">匿名モード</span><br><span class="d">オンの間は「匿名」で表示されます。</span></span></label>
 <button type="button" class="menu-item" id="menuAccountBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg><span id="menuAccountLabel">ログイン</span></button>
-<button type="button" class="menu-item" id="menuAdminBtn"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="menuAdminLabel">管理者ログイン</span></button>
 <button type="button" class="menu-item" id="menuLogBtn" hidden><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>管理者用</button>
 </div>
 </aside>
@@ -384,24 +383,6 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 </div>
 </dialog>
 
-<dialog id="adminDlg">
-<div class="dlg">
-<h2>管理者ログイン</h2>
-<div id="adminLoggedOut" class="pane">
-<div>
-<label for="adminPw">管理者パスワード</label>
-<input id="adminPw" type="password" autocomplete="current-password" placeholder="管理者パスワード">
-</div>
-<div class="form-error" id="adminError" role="alert" hidden></div>
-<div class="foot"><button class="btn ghost small" id="adminClose1">閉じる</button><button type="button" class="btn small" id="adminLoginBtn">ログイン</button></div>
-</div>
-<div id="adminLoggedIn" class="pane" hidden>
-<p class="hint"><span class="admin-badge">管理者</span> 管理者としてログイン中です。全ての投稿とコメントを削除できます。</p>
-<div class="foot"><button class="btn ghost small" id="adminClose2">閉じる</button><button type="button" class="btn small" id="adminLogoutBtn">ログアウト</button></div>
-</div>
-</div>
-</dialog>
-
 <dialog id="userDlg">
 <div class="dlg">
 <div class="profile-row"><span class="av big" id="userAv"></span><div><h2 id="userName"></h2><div class="user-id" id="userId" hidden></div></div></div>
@@ -447,6 +428,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 
 <script>
 const API='/api/posts';
+localStorage.removeItem('adminToken');
 const S={admin:false,meAdmin:false,posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null,comments:{},commentsMeta:{},mentions:{}};
 const $=s=>document.querySelector(s);
 const list=$('#list');
@@ -567,7 +549,6 @@ function key(){
   return k;
 }
 function getName(){return (localStorage.getItem('name')||'').trim()||'匿名'}
-function adminToken(){return localStorage.getItem('adminToken')||''}
 function accountToken(){return localStorage.getItem('accountToken')||''}
 function accountId(){return localStorage.getItem('accountId')||''}
 function accountDisplayId(){return localStorage.getItem('accountDisplayId')||accountId()}
@@ -610,7 +591,7 @@ function toast(t){
 async function send(body){
   try{
     const prof=accountToken()&&['post','comment','rename','set_anon'].includes(body.action)?{name:getName(),avatar:getAvatar(),bio:getBio(),anon:isAnon()}:{};
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({key:key(),admin_token:adminToken(),account_token:accountToken()},prof,body))});
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({key:key(),account_token:accountToken()},prof,body))});
     return r;
   }catch(e){return {ok:false}}
 }
@@ -624,7 +605,7 @@ let loadSeq=0;
 async function load(){
   const seq=++loadSeq;
   try{
-    const r=await fetch(API,{headers:{'x-owner-key':key(),'x-admin-token':adminToken(),'x-account-token':accountToken()}});
+    const r=await fetch(API,{headers:{'x-owner-key':key(),'x-account-token':accountToken()}});
     if(!r.ok){toast('読み込みに失敗しました');return}
     const data=await r.json();
     if(seq!==loadSeq)return;
@@ -649,7 +630,6 @@ async function load(){
       else if(accountToken()){localStorage.removeItem('accountToken');localStorage.removeItem('accountId');localStorage.removeItem('accountDisplayId')}
       paintAccount();
     }
-    if(adminToken()&&!S.admin)localStorage.removeItem('adminToken');
     paintAdmin();
     render();
     for(const pid of [...S.open])loadComments(pid);
@@ -658,7 +638,7 @@ async function load(){
 
 async function loadComments(postId){
   try{
-    const r=await fetch(API+'?comments='+postId,{headers:{'x-owner-key':key(),'x-admin-token':adminToken(),'x-account-token':accountToken()}});
+    const r=await fetch(API+'?comments='+postId,{headers:{'x-owner-key':key(),'x-account-token':accountToken()}});
     if(!r.ok)return;
     const data=await r.json();
     S.comments[postId]=data.comments||[];if(data.mentions)Object.assign(S.mentions,data.mentions);
@@ -1268,9 +1248,6 @@ $('#menuBtn').onclick=openMenu;
 $('#menuClose').onclick=closeMenu;
 $('#overlay').onclick=closeMenu;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
-$('#menuAdminBtn').onclick=()=>{closeMenu();paintAdmin();$('#adminDlg').showModal();if(!S.admin)setTimeout(()=>$('#adminPw').focus(),50)};
-$('#adminClose1').onclick=()=>$('#adminDlg').close();
-$('#adminClose2').onclick=()=>$('#adminDlg').close();
 $('#userClose').onclick=()=>$('#userDlg').close();
 $('#codeBtn').onclick=()=>{if(!accountToken()){toast('ログインが必要です');return}closeMenu();$('#codeShow').value=key();$('#codeIn').value='';$('#codeDlg').showModal()};
 $('#codeClose').onclick=()=>$('#codeDlg').close();
@@ -1381,7 +1358,7 @@ $('#accountClose2').onclick=()=>$('#accountDlg').close();
 $('#accountLogoutBtn').onclick=async()=>{
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'account_logout',account_token:accountToken()})})}catch(e){}
   localStorage.removeItem('accountToken');localStorage.removeItem('accountId');localStorage.removeItem('accountDisplayId');
-  S.meAdmin=false;S.admin=!!adminToken();paintAdmin();
+  S.meAdmin=false;S.admin=false;paintAdmin();
   const k=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
   localStorage.setItem('ownerKey',k);cachedKey=k;
   clearProfileCache();
@@ -1392,38 +1369,14 @@ $('#accountLogoutBtn').onclick=async()=>{
 };
 function paintAdmin(){
   const inn=S.admin;
-  const mab=$('#menuAdminBtn');
-  if(mab)mab.hidden=!!(S.meAdmin&&!adminToken());
-  const a=$('#adminLoggedOut'),b=$('#adminLoggedIn');
-  if(a)a.hidden=inn;
-  if(b)b.hidden=!inn;
   const badge=$('#adminBadge');
   if(badge)badge.hidden=!inn;
-  const mb=$('#menuAdminLabel');
-  if(mb)mb.textContent=inn?'管理者ログアウト':'管理者ログイン';
   const lb=$('#menuLogBtn');
   if(lb)lb.hidden=!inn;
   const ib=$('#imgBtn');
   if(ib)ib.hidden=!inn;
   if(!inn&&S.image){S.image='';const pv=$('#preview');if(pv)pv.hidden=true;const pi=$('#previewImg');if(pi)pi.src='';const fl=$('#file');if(fl)fl.value=''}
 }
-$('#adminLoginBtn').onclick=async()=>{
-  const pw=$('#adminPw').value;
-  const ae=$('#adminError');if(ae){ae.textContent='';ae.hidden=true}
-  if(!pw){if(ae){ae.textContent='パスワードを入力してください';ae.hidden=false}return}
-  const btn=$('#adminLoginBtn');btn.disabled=true;
-  try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_login',password:pw})});
-    const data=await r.json().catch(()=>({}));
-    if(r.ok&&data.token){localStorage.setItem('adminToken',data.token);$('#adminPw').value='';S.admin=true;paintAdmin();toast('管理者としてログインしました');$('#adminDlg').close();load()}
-    else{const m=r.status===429?'失敗が続いたため一時的にロックされています':'パスワードが違います';if(ae){ae.textContent=m;ae.hidden=false}else toast(m)}
-  }catch(e){if(ae){ae.textContent='通信に失敗しました。もう一度試してください';ae.hidden=false}else toast('ログインに失敗しました')}
-  btn.disabled=false;
-};
-$('#adminLogoutBtn').onclick=async()=>{
-  try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logout',admin_token:adminToken()})})}catch(e){}
-  localStorage.removeItem('adminToken');S.admin=S.meAdmin;paintAdmin();$('#adminDlg').close();toast('ログアウトしました');load();
-};
 const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除',admin_delete_comment:'管理者削除',account_delete:'垢削除',account_register:'アカウント登録',account_login_fail:'ログイン失敗'};
 const LOG_PAGE=50;
 let logTypes='',logOffset=0,logBusy=false,logSeq=0,logShown=0,logPending=null;
@@ -1456,10 +1409,10 @@ async function loadLogs(append){
   const moreBtn=listEl.querySelector('.log-more');
   if(moreBtn){moreBtn.disabled=true;moreBtn.textContent='読み込み中…'}
   try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-admin-token':adminToken(),'x-account-token':accountToken()},body:JSON.stringify({action:'admin_logs',admin_token:adminToken(),account_token:accountToken(),q:$('#logQ').value.trim(),types:logTypes,from:$('#logFrom').value,to:$('#logTo').value,limit:LOG_PAGE,offset:logOffset})});
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-account-token':accountToken()},body:JSON.stringify({action:'admin_logs',account_token:accountToken(),q:$('#logQ').value.trim(),types:logTypes,from:$('#logFrom').value,to:$('#logTo').value,limit:LOG_PAGE,offset:logOffset})});
     if(seq!==logSeq)return;
     if(!r.ok){
-      if(r.status===403){localStorage.removeItem('adminToken');S.admin=S.meAdmin;paintAdmin();if(!append)listEl.innerHTML='<p class="log-state">ログインが切れています。戻って、ログインをし直してください</p>';else toast('ログインが切れています');return}
+      if(r.status===403){S.admin=false;S.meAdmin=false;paintAdmin();if(!append)listEl.innerHTML='<p class="log-state">ログインが切れています。戻って、ログインをし直してください</p>';else toast('ログインが切れています');return}
       if(!append)listEl.innerHTML='<p class="log-state">ログを取得できませんでした。少し待って、もう一度開いてください</p>';else{toast('ログを取得できませんでした');const mb=listEl.querySelector('.log-more');if(mb){mb.disabled=false;mb.textContent='もっと見る'}}return}
     const data=await r.json();
     if(seq!==logSeq)return;
@@ -1490,7 +1443,7 @@ let logTimer=0;
 function logSearchSoon(){clearTimeout(logTimer);logTimer=setTimeout(()=>loadLogs(false),300)}
 function paintLogFilter(){const on=!!(logTypes||$('#logFrom').value||$('#logTo').value);$('#logFilterMark').hidden=!on;$('#logFilterBtn').classList.toggle('active',on)}
 function setLogFilterOpen(open){$('#logFilter').hidden=!open;$('#logFilterBtn').setAttribute('aria-expanded',String(open));$('#logFilterBtn').classList.toggle('open',open)}
-function openLog(){if(!S.admin){paintAdmin();toast('管理者ログインが必要です');return}$('#logDlg').hidden=false;document.body.classList.add('log-open');document.body.style.overflow='hidden';setLogFilterOpen(false);paintLogFilter();loadLogs(false)}
+function openLog(){if(!S.admin){paintAdmin();toast('管理者アカウントでログインが必要です');return}$('#logDlg').hidden=false;document.body.classList.add('log-open');document.body.style.overflow='hidden';setLogFilterOpen(false);paintLogFilter();loadLogs(false)}
 function closeLog(){$('#logDlg').hidden=true;document.body.classList.remove('log-open');document.body.style.overflow=''}
 $('#menuLogBtn').onclick=()=>{closeMenu();openLog()};
 $('#logClose').onclick=closeLog;

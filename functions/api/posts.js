@@ -1,4 +1,3 @@
-const ADMIN_HASH='ca88c894883c96f943198401418d626381a9baa04b0a3dc359ec31419840fa42';
 const NG_WORDS=[
   '死ね','殺す','殺してやる','自殺しろ','消えろ','うざい死ね',
   'きちがい','気違い','キチガイ','穢多','支那人','黒んぼ','ニガー',
@@ -81,8 +80,6 @@ async function ensure(db){
   for(const c of ["owner text","name text","image text","avatar text","anon integer default 0","edited_at text"]){try{await db.prepare("alter table posts add column "+c).run()}catch(e){}}
   await db.prepare("create table if not exists comments (id integer primary key autoincrement, post_id integer not null, owner text, name text, body text, created_at text)").run();
   for(const c of ["parent_id integer","avatar text","anon integer default 0","edited_at text"]){try{await db.prepare("alter table comments add column "+c).run()}catch(e){}}
-  await db.prepare("create table if not exists sessions (token_hash text primary key, expires_at integer not null)").run();
-  await db.prepare("create table if not exists login_fails (id integer primary key autoincrement, ip text, at integer not null)").run();
   await db.prepare("create table if not exists likes (post_id integer not null, owner text not null, primary key (post_id, owner))").run();
   await db.prepare("create table if not exists profiles (owner text primary key, name text, avatar text, anon integer default 0, bio text)").run();
   try{await db.prepare("alter table profiles add column bio text").run()}catch(e){}
@@ -168,19 +165,11 @@ function safeEq(a,b){
   for(let i=0;i<a.length;i++)x|=a.charCodeAt(i)^b.charCodeAt(i);
   return x===0;
 }
-async function isLegacyAdminToken(t,env){
-  if(String(t||'').length<32)return false;
-  const th=await hash(String(t));
-  const row=await env.DB.prepare('select token_hash from sessions where token_hash=? and expires_at>?').bind(th,Date.now()).first();
-  return !!row;
-}
 async function isAdmin(request,env){
-  if(await isLegacyAdminToken(request.headers.get('x-admin-token')||'',env))return true;
   const account=await accountFromToken(env.DB,request.headers.get('x-account-token')||'');
   return !!(account&&account.is_admin);
 }
 async function isAdminBody(d,env){
-  if(await isLegacyAdminToken(d.admin_token||'',env))return true;
   const account=await accountFromToken(env.DB,d.account_token||'');
   return !!(account&&account.is_admin);
 }
@@ -393,30 +382,6 @@ export async function onRequestPost({request,env}){
   try{d=await request.json()}catch(e){return json({error:'bad json'},400)}
 
   const db0=env.DB;
-  if(d.action==='admin_login'){
-    const ip=request.headers.get('cf-connecting-ip')||'unknown';
-    const now=Date.now();
-    await db0.prepare('delete from login_fails where at<?').bind(now-15*60*1000).run();
-    const fails=await db0.prepare('select count(*) as c from login_fails where ip=? and at>?').bind(ip,now-15*60*1000).first();
-    if(fails&&fails.c>=5)return json({error:'locked'},429);
-    const pw=String(d.password||'');
-    const ph=pw?await hash(pw):'';
-    if(!safeEq(ph,ADMIN_HASH)){
-      await db0.prepare('insert into login_fails (ip,at) values (?,?)').bind(ip,now).run();
-      return json({error:'forbidden'},403);
-    }
-    await db0.prepare('delete from login_fails where ip=?').bind(ip).run();
-    const token=[...crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,'0')).join('');
-    const th=await hash(token);
-    await db0.prepare('delete from sessions where expires_at<?').bind(now).run();
-    await db0.prepare('insert into sessions (token_hash,expires_at) values (?,?)').bind(th,now+7*24*3600*1000).run();
-    return json({ok:true,token});
-  }
-  if(d.action==='admin_logout'){
-    const t=String(d.admin_token||request.headers.get('x-admin-token')||'');
-    if(t){const th=await hash(t);await db0.prepare('delete from sessions where token_hash=?').bind(th).run();}
-    return json({ok:true});
-  }
   if(d.action==='admin_logs'){
     if(!(await isAdminBody(d,env))&&!(await isAdmin(request,env)))return json({error:'forbidden'},403);
     const q=String(d.q||'').trim().slice(0,100);
