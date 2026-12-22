@@ -73,3 +73,18 @@ create index if not exists idx_rate_bucket_at on rate_events (bucket, at);
 create index if not exists idx_rate_at on rate_events (at);
 create index if not exists idx_comments_post on comments (post_id, id);
 create index if not exists idx_comments_parent on comments (parent_id);
+
+create table if not exists accounts (
+  login_id text primary key,
+  owner text not null,
+  pw_salt text not null,
+  pw_hash text not null,
+  iterations integer not null,
+  created_at text
+);
+
+create table if not exists account_sessions (
+  token_hash text primary key,
+  login_id text not null,
+  expires_at integer not null
+);

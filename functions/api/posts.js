@@ -86,6 +86,8 @@ async function ensure(db){
   try{await db.prepare("alter table profiles add column bio text").run()}catch(e){}
   await db.prepare("create table if not exists logs (id integer primary key autoincrement, type text, post_id integer, comment_id integer, owner text, name text, anon integer default 0, body text, detail text, actor_admin integer default 0, created_at text)").run();
   await db.prepare("create table if not exists rate_events (bucket text not null, at integer not null)").run();
+  await db.prepare("create table if not exists accounts (login_id text primary key, owner text not null, pw_salt text not null, pw_hash text not null, iterations integer not null, created_at text)").run();
+  await db.prepare("create table if not exists account_sessions (token_hash text primary key, login_id text not null, expires_at integer not null)").run();
   await db.prepare("create index if not exists idx_rate_bucket_at on rate_events (bucket, at)").run();
   await db.prepare("create index if not exists idx_rate_at on rate_events (at)").run();
   await db.prepare("create index if not exists idx_comments_post on comments (post_id, id)").run();
@@ -171,6 +173,28 @@ async function isAdminBody(d,env){
   const row=await env.DB.prepare('select token_hash from sessions where token_hash=? and expires_at>?').bind(th,Date.now()).first();
   return !!row;
 }
+const PBKDF2_ITERATIONS=100000;
+function hex(bytes){return [...bytes].map(b=>b.toString(16).padStart(2,'0')).join('')}
+function unhex(h){const a=new Uint8Array(h.length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a}
+async function pwHash(password,saltHex,iterations){
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:unhex(saltHex),iterations,hash:'SHA-256'},key,256);
+  return hex(new Uint8Array(bits));
+}
+async function accountFromToken(db,token){
+  const t=String(token||'');
+  if(t.length<32)return null;
+  const th=await hash(t);
+  const row=await db.prepare('select a.login_id as login_id, a.owner as owner from account_sessions s join accounts a on a.login_id=s.login_id where s.token_hash=? and s.expires_at>?').bind(th,Date.now()).first();
+  return row||null;
+}
+async function createAccountSession(db,loginId){
+  const token=hex(crypto.getRandomValues(new Uint8Array(32)));
+  const th=await hash(token);
+  await db.prepare('delete from account_sessions where expires_at<?').bind(Date.now()).run();
+  await db.prepare('insert into account_sessions (token_hash,login_id,expires_at) values (?,?,?)').bind(th,loginId,Date.now()+30*24*3600*1000).run();
+  return token;
+}
 async function loadProfiles(db,owners){
   const profiles={};
   const uniq=[...new Set(owners.filter(Boolean))];
@@ -246,7 +270,9 @@ export async function onRequestGet({request,env}){
   await ensure(db);
   const admin=await isAdmin(request,env);
   const k=request.headers.get('x-owner-key')||'';
-  const me=k.length>=16?await hash(k):'';
+  let me=k.length>=16?await hash(k):'';
+  const account=await accountFromToken(db,request.headers.get('x-account-token')||'');
+  if(account)me=account.owner;
   if(url.searchParams.has('comments')){
     const postId=Number(url.searchParams.get('comments'));
     if(!Number.isInteger(postId))return json({error:'id'},400);
@@ -297,7 +323,7 @@ export async function onRequestGet({request,env}){
       comments:[]
     });
   }
-  return json({admin,me_anon:meAnon,me_profile:meProfile,posts:out});
+  return json({admin,me_anon:meAnon,me_profile:meProfile,me_account:account?account.login_id:null,posts:out});
 }
 
 export async function onRequestPost({request,env}){
@@ -368,9 +394,66 @@ export async function onRequestPost({request,env}){
     }
     return json({ok:true});
   }
+  if(d.action==='account_register'||d.action==='account_login'||d.action==='account_logout'){
+    const rawIp0=request.headers.get('cf-connecting-ip')||String(request.headers.get('x-forwarded-for')||'').split(',')[0].trim()||'unknown';
+    const ipHash0=(await hash('ip:'+rawIp0)).slice(0,32);
+    if(d.action==='account_logout'){
+      const t=String(d.account_token||request.headers.get('x-account-token')||'');
+      if(t){const th=await hash(t);await db0.prepare('delete from account_sessions where token_hash=?').bind(th).run();}
+      return json({ok:true});
+    }
+    const loginId=String(d.login_id||'').trim().toLowerCase();
+    const password=String(d.password||'');
+    if(!/^[a-z0-9_]{3,20}$/.test(loginId))return json({error:'login_id',message:'ログインIDは英数字と_で3〜20字です'},400);
+    if(password.length<8||password.length>128)return json({error:'password',message:'パスワードは8字以上です'},400);
+    if(d.action==='account_register'){
+      const key0=String(d.key||'');
+      if(key0.length<16)return json({error:'key'},400);
+      const owner0=await hash(key0);
+      const hit=await checkRate(db0,[
+        {bucket:'register:ip:'+ipHash0,limit:5,windowMs:3600*1000,label:'アカウント登録'},
+        {bucket:'register:owner:'+owner0,limit:3,windowMs:3600*1000,label:'アカウント登録'}
+      ]);
+      if(hit)return rateError(hit);
+      const exists=await db0.prepare('select login_id from accounts where login_id=?').bind(loginId).first();
+      if(exists)return json({error:'exists',message:'そのログインIDはすでに使われています'},409);
+      const bound=await db0.prepare('select login_id from accounts where owner=?').bind(owner0).first();
+      if(bound)return json({error:'bound',message:'この垢はすでにアカウントに紐付いています'},409);
+      const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+      const ph=await pwHash(password,salt,PBKDF2_ITERATIONS);
+      try{
+        await db0.prepare('insert into accounts (login_id,owner,pw_salt,pw_hash,iterations,created_at) values (?,?,?,?,?,?)').bind(loginId,owner0,salt,ph,PBKDF2_ITERATIONS,jst()).run();
+      }catch(e){
+        return json({error:'exists',message:'そのログインIDはすでに使われています'},409);
+      }
+      const token=await createAccountSession(db0,loginId);
+      await addLog(db0,'account_register',null,null,owner0,loginId,0,'','アカウント登録',0);
+      return json({ok:true,login_id:loginId,token});
+    }
+    const now0=Date.now();
+    const failBuckets=['loginfail:ip:'+ipHash0,'loginfail:id:'+loginId];
+    const failLimits=[20,10];
+    for(let i=0;i<failBuckets.length;i++){
+      const row=await db0.prepare('select count(*) as c from rate_events where bucket=? and at>?').bind(failBuckets[i],now0-15*60*1000).first();
+      if(row&&row.c>=failLimits[i])return json({error:'locked',message:'ログイン失敗が続いたため一時的にロックされています。15分ほど待ってください'},429);
+    }
+    const acc=await db0.prepare('select login_id,owner,pw_salt,pw_hash,iterations from accounts where login_id=?').bind(loginId).first();
+    const ph=await pwHash(password,acc?acc.pw_salt:'00000000000000000000000000000000',acc?acc.iterations:PBKDF2_ITERATIONS);
+    if(!acc||!safeEq(ph,acc.pw_hash)){
+      await db0.batch(failBuckets.map(b=>db0.prepare('insert into rate_events (bucket,at) values (?,?)').bind(b,now0)));
+      const row=await db0.prepare('select count(*) as c from rate_events where bucket=? and at>?').bind(failBuckets[1],now0-15*60*1000).first();
+      if(row&&row.c===10)await addLog(db0,'account_login_fail',null,null,'',loginId,0,'','ログイン失敗が15分で10回に達しました',0);
+      return json({error:'forbidden',message:'ログインIDかパスワードが違います'},403);
+    }
+    await db0.batch(failBuckets.map(b=>db0.prepare('delete from rate_events where bucket=?').bind(b)));
+    const token=await createAccountSession(db0,loginId);
+    return json({ok:true,login_id:loginId,token});
+  }
   const k=String(d.key||'');
   if(k.length<16)return json({error:'key'},400);
-  const me=await hash(k);
+  let me=await hash(k);
+  const account=await accountFromToken(db0,d.account_token||request.headers.get('x-account-token')||'');
+  if(account)me=account.owner;
   const anon=d.anon?1:0;
   const realName=String(d.name||'').trim().slice(0,20)||'匿名';
   const realAvatar=String(d.avatar||'');
@@ -414,6 +497,7 @@ export async function onRequestPost({request,env}){
       db.prepare('update comments set owner=? where owner=?').bind(newOwner,me),
       db.prepare('update likes set owner=? where owner=?').bind(newOwner,me)
     ]);
+    if(account&&account.owner===me)await db.prepare('update accounts set owner=? where login_id=?').bind(newOwner,account.login_id).run();
     await addLog(db,'account_delete',null,null,me,prof?prof.name:realName,prof?prof.anon:anon,'','引き継ぎに伴う旧垢削除 投稿'+(pc?pc.c:0)+'件 コメント'+(cc?cc.c:0)+'件 いいね'+(lc?lc.c:0)+'件 プロフィール'+(prof?'あり':'なし')+'（投稿・コメントは新垢へ付け替え）',0);
     return json({ok:true,new_key:newKey});
   }
