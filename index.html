@@ -15,7 +15,7 @@ html,body{overflow-x:clip;overscroll-behavior-y:none}
 body{margin:0;background:var(--desk);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;line-height:1.6}
 main{width:100%;max-width:680px;margin:0 auto;min-height:100svh;background:var(--paper);border-left:1px solid var(--rule);border-right:1px solid var(--rule)}
 button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button:focus-visible,textarea:focus-visible,input:focus-visible,.rich-editor:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 header{position:sticky;top:0;z-index:10;transform:translateZ(0);display:flex;align-items:center;gap:10px;height:56px;padding:0 16px;background:var(--paper);border-bottom:1px solid var(--rule)}
 header h1{display:flex;align-items:center;gap:8px;font-size:18px;margin:0;font-weight:700;letter-spacing:0;line-height:1.3}
 .me{display:flex;align-items:center;gap:8px;border:1px solid var(--rule);background:var(--panel);border-radius:4px;padding:4px 12px 4px 4px;max-width:52%}
@@ -34,9 +34,10 @@ img.av{object-fit:cover;background:var(--hover)}
 .compose{display:flex;gap:12px;padding:12px 16px;background:transparent}
 .compose[hidden]{display:none}
 .compose .right{flex:1;min-width:0}
-.compose textarea{width:100%;border:1px solid var(--rule);border-radius:4px;outline:none;background:var(--paper);color:var(--ink);font:inherit;font-size:16px;line-height:1.7;resize:vertical;padding:10px 12px;min-height:92px}
-.compose textarea:focus{border-color:var(--sub)}
+.compose textarea,.compose .rich-editor{width:100%;border:1px solid var(--rule);border-radius:4px;outline:none;background:var(--paper);color:var(--ink);font:inherit;font-size:16px;line-height:1.7;resize:vertical;padding:10px 12px;min-height:92px}
+.compose textarea:focus,.compose .rich-editor:focus{border-color:var(--sub)}
 .compose textarea::placeholder{color:var(--sub)}
+.rich-editor{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;cursor:text}.rich-editor:empty:before{content:attr(data-placeholder);color:var(--sub);pointer-events:none}.rich-editor code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;background:var(--bar);border:1px solid var(--rule);border-radius:4px;padding:1px 5px}.rich-editor pre{margin:8px 0;background:var(--bar);border:1px solid var(--rule);border-radius:4px;padding:12px;overflow-x:auto;white-space:pre}.rich-editor pre code{background:transparent;border:none;padding:0;font-size:13px;line-height:1.6}
 .preview{position:relative;margin:10px 0 0;border-radius:4px;overflow:hidden;border:1px solid var(--rule);max-width:100%}
 .preview img{display:block;width:100%;max-height:320px;object-fit:cover}
 .preview button{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:4px;border:none;background:rgba(0,0,0,.7);color:#fff;font-size:18px;line-height:1}
@@ -82,11 +83,8 @@ img.av{object-fit:cover;background:var(--hover)}
 .own button:hover{background:var(--hover);color:var(--ink)}
 .own button.d:hover{color:var(--shu)}
 .body{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:15px;line-height:1.7;margin-top:2px}
-.body strong,.confirm-body strong,.me-bio strong,.user-bio strong,.fmt-preview strong{font-weight:800}
-.body em,.confirm-body em,.me-bio em,.user-bio em,.fmt-preview em{font-style:oblique 14deg}
-.fmt-preview{margin-top:8px;border:1px solid var(--rule);border-radius:4px;padding:8px 12px;font-size:15px;line-height:1.7;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
-.fmt-preview .lbl{display:block;font-size:12px;color:var(--sub);font-weight:700;margin-bottom:2px}
-.fmt-preview.small{margin-top:6px;padding:6px 10px;font-size:14px;line-height:1.6}
+.body strong,.confirm-body strong,.me-bio strong,.user-bio strong,.rich-editor strong{font-weight:800}
+.body em,.confirm-body em,.me-bio em,.user-bio em,.rich-editor em{font-style:oblique 14deg}
 .body a,.me-bio a,.user-bio a,.confirm-body a{color:var(--ai);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;word-break:break-word}
 .body a:visited,.me-bio a:visited,.user-bio a:visited,.confirm-body a:visited{color:var(--ai)}
 .body a:focus-visible,.me-bio a:focus-visible,.user-bio a:focus-visible,.confirm-body a:focus-visible{outline:2px solid var(--ai);outline-offset:2px;border-radius:2px}
@@ -121,8 +119,8 @@ img.av{object-fit:cover;background:var(--hover)}
 .cm-note{font-size:12px;color:var(--sub);margin:0 0 10px}
 .replies{margin:10px 0 0;padding-left:12px;border-left:1px solid var(--rule)}
 .cm-form{display:flex;gap:8px;align-items:center}
-.cm-form input{flex:1;min-width:0;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;padding:9px 12px}
-.cm-form input:focus{outline:none;border-color:var(--sub)}
+.cm-form input,.cm-form .rich-editor{flex:1;min-width:0;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;padding:9px 12px;line-height:1.5;min-height:44px}
+.cm-form input:focus,.cm-form .rich-editor:focus{outline:none;border-color:var(--sub)}
 .cm-form .btn{border-color:var(--ai);background:var(--ai);color:var(--ai-text);padding:0 14px;font-size:14px;flex:none;height:36px;min-height:36px;line-height:1}
 .empty{padding:64px 20px;text-align:center;color:var(--sub);font-size:14px;line-height:1.9}
 .lightbox{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -319,8 +317,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <div class="av" id="cAv"></div>
 <div class="right" data-fmt-wrap>
 <div class="fmt-bar" role="toolbar" aria-label="書式"><button type="button" class="fmt-btn" data-fmt="bold" aria-label="太字"><b>太字</b></button><button type="button" class="fmt-btn" data-fmt="italic" aria-label="斜体"><i>斜体</i></button><button type="button" class="fmt-btn" data-fmt="code" aria-label="コード"><code>コード</code></button><button type="button" class="fmt-btn" data-fmt="block" aria-label="コードブロック"><code>コードブロック</code></button></div>
-<textarea id="text" maxlength="500" rows="3" placeholder="困っていること、聞きたいことを書く"></textarea>
-<div class="fmt-preview" id="fmtPreview" hidden><span class="lbl">プレビュー</span><span id="fmtPreviewBody"></span></div>
+<div id="text" class="rich-editor" data-maxlength="500" data-placeholder="困っていること、聞きたいことを書く" role="textbox" aria-multiline="true" aria-label="投稿本文"></div>
 <div class="preview" id="preview" hidden><img id="previewImg" alt=""><button type="button" id="rmImg" aria-label="画像を外す">×</button></div>
 <div class="tools">
 <button type="button" class="icon-btn" id="imgBtn" aria-label="画像を追加" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg></button>
@@ -681,30 +678,131 @@ function fmtBar(){
     +'<button type="button" class="fmt-btn" data-fmt="block" aria-label="コードブロック"><code>コードブロック</code></button>'
     +'</div>';
 }
-function fmtPreviewHtml(value){
-  const v=String(value||'');
-  const has=/\*|＊|`/.test(v);
-  return '<div class="fmt-preview small" data-fmt-preview'+(has?'':' hidden')+'><span class="lbl">プレビュー</span><span data-fmt-preview-body>'+(has?richText(v):'')+'</span></div>';
+function editorHtml(md){
+  return richText(md)
+    .replace(/<div class="codeblock"><button[^>]*>コピー<\/button>(<pre><code>[\s\S]*?<\/code><\/pre>)<\/div>/g,'$1')
+    .replace(/<a [^>]*>([\s\S]*?)<\/a>/g,'$1')
+    .replace(/<button type="button" class="mention"[^>]*>([\s\S]*?)<\/button>/g,'$1');
+}
+function serializeNode(node){
+  let out='';
+  node.childNodes.forEach(n=>{
+    if(n.nodeType===3){out+=n.textContent.replace(/\u00a0/g,' ');return}
+    if(n.nodeType!==1)return;
+    const tag=n.tagName.toLowerCase();
+    if(tag==='br'){out+='\n';return}
+    if(tag==='pre'){out+=(out&&!out.endsWith('\n')?'\n':'')+'```\n'+n.textContent.replace(/\u200b/g,'').replace(/\n$/,'')+'\n```\n';return}
+    const inner=serializeNode(n);
+    if(tag==='strong'||tag==='b')out+=inner?'**'+inner+'**':'';
+    else if(tag==='em'||tag==='i')out+=inner?'*'+inner+'*':'';
+    else if(tag==='code')out+=inner?'`'+inner.replace(/\u200b/g,'')+'`':'';
+    else if(tag==='div'||tag==='p')out+=(out&&!out.endsWith('\n')?'\n':'')+inner+'\n';
+    else out+=inner;
+  });
+  return out;
+}
+function editorValue(el){
+  return serializeNode(el).replace(/\u200b/g,'').replace(/\n{3,}/g,'\n\n').replace(/^\n+|\n+$/g,'');
+}
+function plainTextOf(el){return (el.innerText||'').replace(/\u200b/g,'')}
+function caretPlainOffset(el){
+  const sel=window.getSelection();
+  if(!sel.rangeCount)return plainTextOf(el).length;
+  const range=sel.getRangeAt(0);
+  if(!el.contains(range.startContainer))return plainTextOf(el).length;
+  const pre=range.cloneRange();
+  pre.selectNodeContents(el);
+  pre.setEnd(range.startContainer,range.startOffset);
+  return pre.toString().replace(/\u200b/g,'').length;
+}
+function nodeAtPlainOffset(root,offset){
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  let n,left=offset,last=null;
+  while((n=walker.nextNode())){
+    last=n;
+    const len=n.textContent.replace(/\u200b/g,'').length;
+    if(left<=len)return{node:n,offset:Math.min(left,n.textContent.length)};
+    left-=len;
+  }
+  return last?{node:last,offset:last.textContent.length}:{node:root,offset:0};
+}
+function setPlainRange(el,start,end){
+  const a=nodeAtPlainOffset(el,start),b=nodeAtPlainOffset(el,end==null?start:end);
+  const range=document.createRange();
+  range.setStart(a.node,a.offset);range.setEnd(b.node,b.offset);
+  const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+}
+function enhanceRichEditor(el){
+  if(!el||el.dataset.richReady)return;
+  el.dataset.richReady='1';
+  el.contentEditable='true';
+  el.spellcheck=false;
+  const max=Number(el.dataset.maxlength||0);
+  Object.defineProperty(el,'value',{
+    configurable:true,
+    get(){return editorValue(el)},
+    set(v){el.innerHTML=v?editorHtml(v):''}
+  });
+  Object.defineProperty(el,'maxLength',{configurable:true,get(){return max}});
+  Object.defineProperty(el,'selectionStart',{configurable:true,get(){return caretPlainOffset(el)}});
+  Object.defineProperty(el,'selectionEnd',{configurable:true,get(){
+    const sel=window.getSelection();
+    if(!sel.rangeCount||!el.contains(sel.getRangeAt(0).endContainer))return caretPlainOffset(el);
+    const range=sel.getRangeAt(0),pre=range.cloneRange();
+    pre.selectNodeContents(el);pre.setEnd(range.endContainer,range.endOffset);
+    return pre.toString().replace(/\u200b/g,'').length;
+  }});
+  el.setSelectionRange=(a,b)=>{el.focus();setPlainRange(el,Math.min(a,plainTextOf(el).length),Math.min(b==null?a:b,plainTextOf(el).length))};
+  el.addEventListener('paste',e=>{
+    e.preventDefault();
+    const t=(e.clipboardData||window.clipboardData).getData('text');
+    document.execCommand('insertText',false,t);
+  });
+  el.addEventListener('beforeinput',e=>{
+    if(max>0&&e.inputType&&e.inputType.startsWith('insert')&&editorValue(el).length>=max)e.preventDefault();
+  });
+  el.addEventListener('input',()=>{
+    if(!el.textContent.replace(/\u200b/g,'').trim()&&!el.querySelector('pre'))el.innerHTML='';
+  });
+}
+function enhanceRichEditors(root){
+  (root||document).querySelectorAll('.rich-editor').forEach(enhanceRichEditor);
+}
+function wrapSelection(field,tag){
+  const sel=window.getSelection();
+  if(!sel.rangeCount)return;
+  const range=sel.getRangeAt(0);
+  if(!field.contains(range.startContainer))return;
+  const el=document.createElement(tag);
+  if(range.collapsed){
+    el.textContent='\u200b';
+    range.insertNode(el);
+    const r=document.createRange();r.setStart(el.firstChild,1);r.collapse(true);
+    sel.removeAllRanges();sel.addRange(r);
+    return;
+  }
+  try{range.surroundContents(el)}catch(e){el.appendChild(range.extractContents());range.insertNode(el)}
+  const r=document.createRange();r.selectNodeContents(el);
+  sel.removeAllRanges();sel.addRange(r);
 }
 function applyFmt(field,kind){
   if(!field)return;
-  const marks={bold:['**','**'],italic:['*','*'],code:['`','`']};
-  let before,after;
-  if(kind==='block'){
-    if(field.tagName==='TEXTAREA'){before='```\n';after='\n```'}
-    else{before='```';after='```'}
-  }else{
-    const m=marks[kind];if(!m)return;before=m[0];after=m[1];
-  }
-  const start=field.selectionStart==null?field.value.length:field.selectionStart;
-  const end=field.selectionEnd==null?start:field.selectionEnd;
-  const sel=field.value.slice(start,end);
-  const next=field.value.slice(0,start)+before+sel+after+field.value.slice(end);
-  const max=field.maxLength;
-  if(max>0&&next.length>max){toast('文字数の上限を超えます');field.focus();return}
-  field.value=next;
   field.focus();
-  try{field.setSelectionRange(start+before.length,start+before.length+sel.length)}catch(e){}
+  if(kind==='bold')document.execCommand('bold');
+  else if(kind==='italic')document.execCommand('italic');
+  else if(kind==='code')wrapSelection(field,'code');
+  else if(kind==='block'){
+    const sel=window.getSelection();
+    const node=sel.rangeCount?sel.getRangeAt(0).startContainer:null;
+    const pre=node&&(node.nodeType===1?node:node.parentElement).closest&&field.contains(node)?(node.nodeType===1?node:node.parentElement).closest('pre'):null;
+    if(pre&&field.contains(pre)){
+      const frag=document.createDocumentFragment();
+      while(pre.firstChild)frag.appendChild(pre.firstChild);
+      pre.replaceWith(frag);
+    }else wrapSelection(field,'pre');
+  }
+  const max=field.maxLength;
+  if(max>0&&field.value.length>max)toast('文字数の上限を超えます');
   field.dispatchEvent(new Event('input',{bubbles:true}));
 }
 document.addEventListener('mousedown',e=>{
@@ -714,7 +812,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest&&e.target.closest('[data-fmt]');
   if(!b)return;
   const wrap=b.closest('[data-fmt-wrap]');
-  const field=wrap?wrap.querySelector('textarea,input'):null;
+  const field=wrap?wrap.querySelector('.rich-editor,textarea,input'):null;
   applyFmt(field,b.dataset.fmt);
 });
 function commentHtml(c,postId,depth){
@@ -729,7 +827,7 @@ function commentHtml(c,postId,depth){
   if(open){
     h+='<div class="replies">'+(c.replies||[]).map(r=>commentHtml(r,postId,depth+1)).join('')+
       (depth<5
-        ?'<div data-fmt-wrap>'+fmtBar()+'<div class="cm-form"><input maxlength="300" placeholder="返信を書く" data-rdraft="'+c.id+'" value="'+esc(d)+'"><button class="btn small" data-act="reply" data-cid="'+c.id+'">送信</button></div>'+fmtPreviewHtml(d)+'</div>'
+        ?'<div data-fmt-wrap>'+fmtBar()+'<div class="cm-form"><div class="rich-editor" data-maxlength="300" data-placeholder="返信を書く" data-rdraft="'+c.id+'" role="textbox" aria-label="返信">'+editorHtml(d)+'</div><button class="btn small" data-act="reply" data-cid="'+c.id+'">送信</button></div></div>'
         :'<p class="cm-note">返信は5段までです</p>')+'</div>';
   }
   return h+'</div></div>';
@@ -741,7 +839,7 @@ function commentsHtml(p){
   const note=meta&&meta.truncated?'<p class="cm-note">新しい200件を表示しています（全'+meta.total+'件）</p>':'';
   const d=S.drafts[p.id]||'';
   return '<div class="comments">'+note+items+
-    '<div data-fmt-wrap>'+fmtBar()+'<div class="cm-form"><input maxlength="300" placeholder="コメントを書く" data-draft="'+p.id+'" value="'+esc(d)+'"><button class="btn small" data-act="comment">送信</button></div>'+fmtPreviewHtml(d)+'</div></div>';
+    '<div data-fmt-wrap>'+fmtBar()+'<div class="cm-form"><div class="rich-editor" data-maxlength="300" data-placeholder="コメントを書く" data-draft="'+p.id+'" role="textbox" aria-label="コメント">'+editorHtml(d)+'</div><button class="btn small" data-act="comment">送信</button></div></div></div>';
 }
 
 function card(p){
@@ -750,7 +848,7 @@ function card(p){
   const n=p.comment_count!=null?p.comment_count:(p.comments||[]).length;
   const own=!editing&&((p.mine||S.admin))?'<span class="own">'+(p.mine?'<button data-act="edit">編集</button>':'')+'<button class="d" data-act="del">削除</button></span>':'';
   const body=editing
-    ?'<div class="edit-wrap" data-fmt-wrap>'+fmtBar()+'<textarea class="edit-area" maxlength="500">'+esc(p.body)+'</textarea>'+fmtPreviewHtml(p.body)+'<div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div></div>'
+    ?'<div class="edit-wrap" data-fmt-wrap>'+fmtBar()+'<div class="edit-area rich-editor" data-maxlength="500" role="textbox" aria-multiline="true" aria-label="本文を編集">'+editorHtml(p.body)+'</div><div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div></div>'
     :(p.body?'<div class="body">'+richText(p.body)+'</div>':'');
   return '<article class="card" data-id="'+p.id+'">'+avatar(p.name,false,p.avatar)+'<div class="main">'+
     '<div class="head"><button type="button" class="name-btn" data-act="profile">'+esc(p.name)+'</button>'+uidHtml(p.author_id)+'<span class="t">'+esc(fmtTime(p.created_at))+(p.edited?' 編集済み':'')+'</span>'+own+'</div>'+
@@ -766,6 +864,7 @@ function card(p){
 
 function render(){
   list.innerHTML=S.posts.map(card).join('')||'<div class="empty">まだ投稿がありません。<br>最初の投稿をしてみましょう。</div>';
+  enhanceRichEditors(list);
 }
 
 function findPost(id){return S.posts.find(p=>p.id===id)}
@@ -921,8 +1020,15 @@ function pickMention(u){
   const el=MP.input;
   if(!el||!u)return;
   const insert='@'+u.id+' ';
-  el.value=el.value.slice(0,MP.start)+insert+el.value.slice(MP.end);
-  const caret=MP.start+insert.length;
+  let caret;
+  if(el.classList&&el.classList.contains('rich-editor')){
+    el.focus();setPlainRange(el,MP.start,MP.end);
+    document.execCommand('insertText',false,insert);
+    caret=MP.start+insert.length;
+  }else{
+    el.value=el.value.slice(0,MP.start)+insert+el.value.slice(MP.end);
+    caret=MP.start+insert.length;
+  }
   S.mentions[u.login_id]={id:u.id,name:u.name,avatar:u.avatar||'',bio:u.bio||'',anon:false};
   hideMentionPop();
   el.focus();
@@ -953,8 +1059,9 @@ async function searchMentions(el,start,end,query){
 }
 function updateMentionPop(el){
   if(!mentionField(el))return;
-  const caret=el.selectionStart==null?el.value.length:el.selectionStart;
-  const before=el.value.slice(0,caret);
+  const rich=el.classList&&el.classList.contains('rich-editor');
+  const caret=el.selectionStart==null?(rich?plainTextOf(el).length:el.value.length):el.selectionStart;
+  const before=(rich?plainTextOf(el):el.value).slice(0,caret);
   const m=before.match(/(^|[^A-Za-z0-9_@.])@([A-Za-z0-9_぀-ヿ一-鿿ー]{1,20})$/);
   if(!m){if(MP.input===el)hideMentionPop();return}
   const query=m[2];
@@ -987,13 +1094,6 @@ list.addEventListener('input',e=>{
   if(d)S.drafts[d]=e.target.value;
   const rd=e.target.dataset&&e.target.dataset.rdraft;
   if(rd)S.rdrafts[rd]=e.target.value;
-  const wrap=e.target.closest&&e.target.closest('[data-fmt-wrap]');
-  const pv=wrap&&wrap.querySelector('[data-fmt-preview]');
-  if(pv){
-    const has=/\*|＊|`/.test(e.target.value);
-    pv.hidden=!has;
-    if(has)pv.querySelector('[data-fmt-preview-body]').innerHTML=richText(e.target.value);
-  }
 });
 list.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&!e.isComposing&&e.target.dataset&&(e.target.dataset.draft||e.target.dataset.rdraft)){
@@ -1003,15 +1103,13 @@ list.addEventListener('keydown',e=>{
   }
 });
 
+enhanceRichEditors(document);
 const text=$('#text');
 const count=$('#count');
 function updateCount(){
   const n=text.value.length;
   count.textContent=n+' / 500';
   count.classList.toggle('warn',n>=480);
-  const hasFmt=/\*|＊|`/.test(text.value);
-  $('#fmtPreview').hidden=!hasFmt;
-  if(hasFmt)$('#fmtPreviewBody').innerHTML=richText(text.value);
 }
 text.value=localStorage.getItem('draft')||'';
 updateCount();
