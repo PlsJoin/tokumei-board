@@ -89,7 +89,9 @@ async function ensure(db){
   await db.prepare("create table if not exists logs (id integer primary key autoincrement, type text, post_id integer, comment_id integer, owner text, name text, anon integer default 0, body text, detail text, actor_admin integer default 0, created_at text)").run();
   for(const c of ["type text","post_id integer","comment_id integer","owner text","name text","anon integer default 0","body text","detail text","actor_admin integer default 0","created_at text"]){try{await db.prepare("alter table logs add column "+c).run()}catch(e){}}
   await db.prepare("create table if not exists rate_events (bucket text not null, at integer not null)").run();
-  await db.prepare("create table if not exists accounts (login_id text primary key, owner text not null, pw_salt text not null, pw_hash text not null, iterations integer not null, created_at text)").run();
+  await db.prepare("create table if not exists accounts (login_id text primary key, owner text not null, pw_salt text not null, pw_hash text not null, iterations integer not null, created_at text, is_admin integer default 0)").run();
+  try{await db.prepare("alter table accounts add column is_admin integer default 0").run()}catch(e){}
+  try{await db.prepare("update accounts set is_admin=1 where login_id='doldo' and created_at<='2026-12-22 23:59'").run()}catch(e){}
   await db.prepare("create table if not exists account_sessions (token_hash text primary key, login_id text not null, expires_at integer not null)").run();
   await db.prepare("create index if not exists idx_rate_bucket_at on rate_events (bucket, at)").run();
   await db.prepare("create index if not exists idx_rate_at on rate_events (at)").run();
@@ -163,19 +165,21 @@ function safeEq(a,b){
   for(let i=0;i<a.length;i++)x|=a.charCodeAt(i)^b.charCodeAt(i);
   return x===0;
 }
-async function isAdmin(request,env){
-  const t=request.headers.get('x-admin-token')||'';
-  if(t.length<32)return false;
-  const th=await hash(t);
+async function isLegacyAdminToken(t,env){
+  if(String(t||'').length<32)return false;
+  const th=await hash(String(t));
   const row=await env.DB.prepare('select token_hash from sessions where token_hash=? and expires_at>?').bind(th,Date.now()).first();
   return !!row;
 }
+async function isAdmin(request,env){
+  if(await isLegacyAdminToken(request.headers.get('x-admin-token')||'',env))return true;
+  const account=await accountFromToken(env.DB,request.headers.get('x-account-token')||'');
+  return !!(account&&account.is_admin);
+}
 async function isAdminBody(d,env){
-  const t=String(d.admin_token||'');
-  if(t.length<32)return false;
-  const th=await hash(t);
-  const row=await env.DB.prepare('select token_hash from sessions where token_hash=? and expires_at>?').bind(th,Date.now()).first();
-  return !!row;
+  if(await isLegacyAdminToken(d.admin_token||'',env))return true;
+  const account=await accountFromToken(env.DB,d.account_token||'');
+  return !!(account&&account.is_admin);
 }
 const PBKDF2_ITERATIONS=100000;
 function hex(bytes){return [...bytes].map(b=>b.toString(16).padStart(2,'0')).join('')}
@@ -189,7 +193,7 @@ async function accountFromToken(db,token){
   const t=String(token||'');
   if(t.length<32)return null;
   const th=await hash(t);
-  const row=await db.prepare('select a.login_id as login_id, a.owner as owner from account_sessions s join accounts a on a.login_id=s.login_id where s.token_hash=? and s.expires_at>?').bind(th,Date.now()).first();
+  const row=await db.prepare('select a.login_id as login_id, a.owner as owner, a.is_admin as is_admin from account_sessions s join accounts a on a.login_id=s.login_id where s.token_hash=? and s.expires_at>?').bind(th,Date.now()).first();
   return row||null;
 }
 async function createAccountSession(db,loginId){
@@ -272,10 +276,10 @@ export async function onRequestGet({request,env}){
     return new Response('not found',{status:404});
   }
   await ensure(db);
-  const admin=await isAdmin(request,env);
   const k=request.headers.get('x-owner-key')||'';
   let me=k.length>=16?await hash(k):'';
   const account=await accountFromToken(db,request.headers.get('x-account-token')||'');
+  const admin=(await isAdmin(request,env))||!!(account&&account.is_admin);
   if(account)me=account.owner;
   if(url.searchParams.has('comments')){
     const postId=Number(url.searchParams.get('comments'));
@@ -327,7 +331,7 @@ export async function onRequestGet({request,env}){
       comments:[]
     });
   }
-  return json({admin,me_anon:meAnon,me_profile:meProfile,me_account:account?account.login_id:null,posts:out});
+  return json({admin,me_admin:!!(account&&account.is_admin),me_anon:meAnon,me_profile:meProfile,me_account:account?account.login_id:null,posts:out});
 }
 
 export async function onRequestPost({request,env}){
@@ -438,7 +442,7 @@ export async function onRequestPost({request,env}){
       if(!regAdmin)await db0.prepare('insert into rate_events (bucket,at) values (?,?)').bind('register_day:ip:'+ipHash0,Date.now()).run();
       const token=await createAccountSession(db0,loginId);
       await addLog(db0,'account_register',null,null,owner0,loginId,0,'','アカウント登録',0);
-      return json({ok:true,login_id:loginId,token});
+      return json({ok:true,login_id:loginId,token,is_admin:false});
     }
     const now0=Date.now();
     const failBuckets=['loginfail:ip:'+ipHash0,'loginfail:id:'+loginId];
@@ -447,7 +451,7 @@ export async function onRequestPost({request,env}){
       const row=await db0.prepare('select count(*) as c from rate_events where bucket=? and at>?').bind(failBuckets[i],now0-15*60*1000).first();
       if(row&&row.c>=failLimits[i])return json({error:'locked',message:'ログイン失敗が続いたため一時的にロックされています。15分ほど待ってください'},429);
     }
-    const acc=await db0.prepare('select login_id,owner,pw_salt,pw_hash,iterations from accounts where login_id=?').bind(loginId).first();
+    const acc=await db0.prepare('select login_id,owner,pw_salt,pw_hash,iterations,is_admin from accounts where login_id=?').bind(loginId).first();
     const ph=await pwHash(password,acc?acc.pw_salt:'00000000000000000000000000000000',acc?acc.iterations:PBKDF2_ITERATIONS);
     if(!acc||!safeEq(ph,acc.pw_hash)){
       await db0.batch(failBuckets.map(b=>db0.prepare('insert into rate_events (bucket,at) values (?,?)').bind(b,now0)));
@@ -457,7 +461,7 @@ export async function onRequestPost({request,env}){
     }
     await db0.batch(failBuckets.map(b=>db0.prepare('delete from rate_events where bucket=?').bind(b)));
     const token=await createAccountSession(db0,loginId);
-    return json({ok:true,login_id:loginId,token});
+    return json({ok:true,login_id:loginId,token,is_admin:!!acc.is_admin});
   }
   const k=String(d.key||'');
   if(k.length<16)return json({error:'key'},400);

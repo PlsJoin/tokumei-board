@@ -418,7 +418,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 
 <script>
 const API='/api/posts';
-const S={admin:false,posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null,comments:{},commentsMeta:{}};
+const S={admin:false,meAdmin:false,posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null,comments:{},commentsMeta:{}};
 const $=s=>document.querySelector(s);
 const list=$('#list');
 
@@ -537,7 +537,7 @@ async function load(){
     if(!r.ok){toast('読み込みに失敗しました');return}
     const data=await r.json();
     if(seq!==loadSeq)return;
-    if(Array.isArray(data)){S.posts=data;S.admin=false}else{S.posts=data.posts||[];S.admin=!!data.admin}
+    if(Array.isArray(data)){S.posts=data;S.admin=false;S.meAdmin=false}else{S.posts=data.posts||[];S.admin=!!data.admin;S.meAdmin=!!data.me_admin}
     if(!Array.isArray(data)&&data.me_profile){
       const mp=data.me_profile;
       if(mp.name&&mp.name!=='匿名')localStorage.setItem('name',mp.name);else localStorage.removeItem('name');
@@ -853,7 +853,7 @@ $('#menuBtn').onclick=openMenu;
 $('#menuClose').onclick=closeMenu;
 $('#overlay').onclick=closeMenu;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
-$('#menuAdminBtn').onclick=()=>{closeMenu();paintAdmin();$('#adminDlg').showModal();if(!(adminToken()&&S.admin))setTimeout(()=>$('#adminPw').focus(),50)};
+$('#menuAdminBtn').onclick=()=>{closeMenu();paintAdmin();$('#adminDlg').showModal();if(!S.admin)setTimeout(()=>$('#adminPw').focus(),50)};
 $('#adminClose1').onclick=()=>$('#adminDlg').close();
 $('#adminClose2').onclick=()=>$('#adminDlg').close();
 $('#userClose').onclick=()=>$('#userDlg').close();
@@ -965,6 +965,7 @@ $('#accountClose2').onclick=()=>$('#accountDlg').close();
 $('#accountLogoutBtn').onclick=async()=>{
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'account_logout',account_token:accountToken()})})}catch(e){}
   localStorage.removeItem('accountToken');localStorage.removeItem('accountId');
+  S.meAdmin=false;S.admin=!!adminToken();paintAdmin();
   const k=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
   localStorage.setItem('ownerKey',k);cachedKey=k;
   clearProfileCache();
@@ -974,7 +975,9 @@ $('#accountLogoutBtn').onclick=async()=>{
   load();
 };
 function paintAdmin(){
-  const inn=!!adminToken()&&S.admin;
+  const inn=S.admin;
+  const mab=$('#menuAdminBtn');
+  if(mab)mab.hidden=!!(S.meAdmin&&!adminToken());
   const a=$('#adminLoggedOut'),b=$('#adminLoggedIn');
   if(a)a.hidden=inn;
   if(b)b.hidden=!inn;
@@ -1003,7 +1006,7 @@ $('#adminLoginBtn').onclick=async()=>{
 };
 $('#adminLogoutBtn').onclick=async()=>{
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_logout',admin_token:adminToken()})})}catch(e){}
-  localStorage.removeItem('adminToken');S.admin=false;paintAdmin();$('#adminDlg').close();toast('ログアウトしました');load();
+  localStorage.removeItem('adminToken');S.admin=S.meAdmin;paintAdmin();$('#adminDlg').close();toast('ログアウトしました');load();
 };
 const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除',admin_delete_comment:'管理者削除',account_delete:'垢削除',account_register:'アカウント登録',account_login_fail:'ログイン失敗'};
 const LOG_PAGE=50;
@@ -1037,10 +1040,10 @@ async function loadLogs(append){
   const moreBtn=listEl.querySelector('.log-more');
   if(moreBtn){moreBtn.disabled=true;moreBtn.textContent='読み込み中…'}
   try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-admin-token':adminToken()},body:JSON.stringify({action:'admin_logs',admin_token:adminToken(),q:$('#logQ').value.trim(),types:logTypes,from:$('#logFrom').value,to:$('#logTo').value,limit:LOG_PAGE,offset:logOffset})});
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-admin-token':adminToken(),'x-account-token':accountToken()},body:JSON.stringify({action:'admin_logs',admin_token:adminToken(),account_token:accountToken(),q:$('#logQ').value.trim(),types:logTypes,from:$('#logFrom').value,to:$('#logTo').value,limit:LOG_PAGE,offset:logOffset})});
     if(seq!==logSeq)return;
     if(!r.ok){
-      if(r.status===403){localStorage.removeItem('adminToken');S.admin=false;paintAdmin();if(!append)listEl.innerHTML='<p class="log-state">管理者ログインが切れています。戻って、管理者ログインをし直してください</p>';else toast('管理者ログインが切れています');return}
+      if(r.status===403){localStorage.removeItem('adminToken');S.admin=S.meAdmin;paintAdmin();if(!append)listEl.innerHTML='<p class="log-state">ログインが切れています。戻って、ログインをし直してください</p>';else toast('ログインが切れています');return}
       if(!append)listEl.innerHTML='<p class="log-state">ログを取得できませんでした。少し待って、もう一度開いてください</p>';else{toast('ログを取得できませんでした');const mb=listEl.querySelector('.log-more');if(mb){mb.disabled=false;mb.textContent='もっと見る'}}return}
     const data=await r.json();
     if(seq!==logSeq)return;
@@ -1071,7 +1074,7 @@ let logTimer=0;
 function logSearchSoon(){clearTimeout(logTimer);logTimer=setTimeout(()=>loadLogs(false),300)}
 function paintLogFilter(){const on=!!(logTypes||$('#logFrom').value||$('#logTo').value);$('#logFilterMark').hidden=!on;$('#logFilterBtn').classList.toggle('active',on)}
 function setLogFilterOpen(open){$('#logFilter').hidden=!open;$('#logFilterBtn').setAttribute('aria-expanded',String(open));$('#logFilterBtn').classList.toggle('open',open)}
-function openLog(){if(!(adminToken()&&S.admin)){paintAdmin();toast('管理者ログインが必要です');return}$('#logDlg').hidden=false;document.body.classList.add('log-open');document.body.style.overflow='hidden';setLogFilterOpen(false);paintLogFilter();loadLogs(false)}
+function openLog(){if(!S.admin){paintAdmin();toast('管理者ログインが必要です');return}$('#logDlg').hidden=false;document.body.classList.add('log-open');document.body.style.overflow='hidden';setLogFilterOpen(false);paintLogFilter();loadLogs(false)}
 function closeLog(){$('#logDlg').hidden=true;document.body.classList.remove('log-open');document.body.style.overflow=''}
 $('#menuLogBtn').onclick=()=>{closeMenu();openLog()};
 $('#logClose').onclick=closeLog;
