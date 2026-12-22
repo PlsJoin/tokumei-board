@@ -79,3 +79,20 @@ create table if not exists account_sessions (
   login_id text not null,
   expires_at integer not null
 );
+
+create table if not exists notifications (
+  id integer primary key autoincrement,
+  login_id text not null,
+  type text not null,
+  actor_owner text,
+  actor_name text,
+  actor_id text,
+  post_id integer,
+  comment_id integer,
+  body text,
+  is_read integer default 0,
+  created_at text
+);
+
+create index if not exists idx_notif_login on notifications (login_id, id);
+create index if not exists idx_notif_unread on notifications (login_id, is_read);

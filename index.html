@@ -285,6 +285,28 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 .log-date-field{flex:1 1 130px}
 .log-reset{flex:1 1 100%}
 }
+.bell-btn{position:relative;width:40px;height:40px;border:none;border-radius:4px;background:transparent;display:flex;align-items:center;justify-content:center;flex:none;color:var(--ink)}
+.bell-btn:hover{background:var(--hover)}
+.bell-btn[hidden]{display:none}
+.bell-btn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.notif-badge{position:absolute;top:2px;right:0;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--ai);color:var(--ai-text);font-size:11px;font-weight:700;line-height:18px;text-align:center}
+.notif-badge[hidden]{display:none}
+.menu-badge{margin-left:auto;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--ai);color:var(--ai-text);font-size:12px;font-weight:700;line-height:22px;text-align:center}
+.menu-badge[hidden]{display:none}
+#notifDlg{position:fixed;inset:0;z-index:70;width:100%;height:100svh;background:var(--paper);color:var(--ink);overflow:hidden;overscroll-behavior:contain}
+#notifDlg[hidden]{display:none}
+body.notif-open main,body.notif-open .sidebar,body.notif-open .overlay{visibility:hidden}
+.notif-item{width:100%;display:flex;gap:12px;align-items:flex-start;text-align:left;border:none;border-bottom:1px solid var(--rule);background:transparent;color:var(--ink);padding:14px 4px;min-height:56px}
+.notif-item:hover{background:var(--hover)}
+.notif-item .main{flex:1;min-width:0}
+.notif-item .txt{font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.notif-item .txt b{font-weight:700}
+.notif-item.unread .txt{font-weight:700}
+.notif-item .snippet{font-size:14px;color:var(--sub);margin-top:2px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.notif-item .time{font-size:12px;color:var(--sub);margin-top:4px;font-variant-numeric:tabular-nums}
+.notif-dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--ai);margin-top:8px}
+.notif-dot[hidden]{display:block;visibility:hidden}
+.card.flash,.cm.flash{outline:2px solid var(--ai);outline-offset:-2px}
 .theme-btn{margin-left:auto;border:1px solid var(--rule);background:transparent;color:var(--ink);border-radius:4px;padding:7px 12px;font-size:13px;font-weight:700;min-height:36px;cursor:pointer;display:flex;align-items:center;gap:6px}
 .theme-btn:hover{background:var(--hover)}
 .theme-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -295,6 +317,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <header>
 <button class="menu-btn" id="menuBtn" aria-label="メニューを開く" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <h1>匿名掲示板 <span class="admin-badge" id="adminBadge" hidden>管理者</span></h1>
+<button type="button" class="bell-btn" id="bellBtn" aria-label="通知を開く" hidden><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><span class="notif-badge" id="bellBadge" hidden></span></button>
 <button type="button" class="theme-btn" aria-label="ダークモードに切り替える"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z"/></svg><span class="theme-label">ダーク</span></button>
 </header>
 <div class="overlay" id="overlay"></div>
@@ -303,6 +326,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <div class="side-body">
 <div class="menu-profile"><span class="av" id="meAv"></span><div class="who"><span class="n" id="meName"></span><div class="me-id" id="meId" hidden></div><div class="me-bio" id="meBio" hidden></div></div></div>
 <button type="button" class="menu-item" id="profileBtn" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>プロフィール編集</button>
+<button type="button" class="menu-item" id="notifBtn" hidden><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>通知<span class="menu-badge" id="menuBadge" hidden></span></button>
 <button type="button" class="menu-item" id="codeBtn" hidden><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 4l3 3M14 7l3 3"/></svg>引き継ぎコード</button>
 <label class="anon-row" id="anonRow" hidden><input type="checkbox" id="anonMode" role="switch"><span class="switch" aria-hidden="true"></span><span class="txt"><span class="t">匿名モード</span><br><span class="d">オンの間は「匿名」で表示されます。</span></span></label>
 <button type="button" class="menu-item" id="menuAccountBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg><span id="menuAccountLabel">ログイン</span></button>
@@ -424,12 +448,19 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 </div>
 </div>
 
+<div id="notifDlg" hidden role="dialog" aria-modal="true" aria-label="通知">
+<div class="log-wrap">
+<div class="log-head"><h2>通知</h2><span class="log-count" id="notifCount"></span><button type="button" class="log-x" id="notifReadAll">すべて既読</button><button type="button" class="log-x" id="notifClose"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>戻る</button></div>
+<div class="log-list" id="notifList"></div>
+</div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 const API='/api/posts';
 localStorage.removeItem('adminToken');
-const S={admin:false,meAdmin:false,posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null,comments:{},commentsMeta:{},mentions:{}};
+const S={admin:false,meAdmin:false,posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null,comments:{},commentsMeta:{},mentions:{},notifUnread:0,notifs:[]};
 const $=s=>document.querySelector(s);
 const list=$('#list');
 
@@ -630,6 +661,7 @@ async function load(){
       else if(accountToken()){localStorage.removeItem('accountToken');localStorage.removeItem('accountId');localStorage.removeItem('accountDisplayId')}
       paintAccount();
     }
+    if(!Array.isArray(data)&&data.notif_unread!=null){S.notifUnread=data.notif_unread;paintNotif()}
     paintAdmin();
     render();
     for(const pid of [...S.open])loadComments(pid);
@@ -856,7 +888,7 @@ function commentHtml(c,postId,depth){
   const n=countReplies(c);
   const open=S.openCm.has(c.id);
   const d=S.rdrafts[c.id]||'';
-  let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><button type="button" class="name-btn" data-act="profile" data-cid="'+c.id+'">'+esc(c.name)+'</button>'+uidHtml(c.author_id)+'<span class="t">'+esc(fmtTime(c.created_at))+(c.edited?' 編集済み':'')+'</span>'+
+  let h='<div class="cm" data-cid="'+c.id+'">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><button type="button" class="name-btn" data-act="profile" data-cid="'+c.id+'">'+esc(c.name)+'</button>'+uidHtml(c.author_id)+'<span class="t">'+esc(fmtTime(c.created_at))+(c.edited?' 編集済み':'')+'</span>'+
     ((c.mine||S.admin)?'<span class="own"><button class="d" data-act="delcm" data-cid="'+c.id+'">削除</button></span>':'')+
     '</div><div class="body">'+richText(c.body)+'</div>'+
     '<button class="cm-toggle'+(open?' on':'')+'" data-act="togglecm" data-cid="'+c.id+'" aria-expanded="'+open+'">返信 '+n+'件 <span class="chev2" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span></button>';
@@ -1247,7 +1279,7 @@ function closeMenu(){menu.classList.remove('open');menu.setAttribute('aria-hidde
 $('#menuBtn').onclick=openMenu;
 $('#menuClose').onclick=closeMenu;
 $('#overlay').onclick=closeMenu;
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();const nd=$('#notifDlg');if(nd&&!nd.hidden)closeNotifs()}});
 $('#userClose').onclick=()=>$('#userDlg').close();
 $('#codeBtn').onclick=()=>{if(!accountToken()){toast('ログインが必要です');return}closeMenu();$('#codeShow').value=key();$('#codeIn').value='';$('#codeDlg').showModal()};
 $('#codeClose').onclick=()=>$('#codeDlg').close();
@@ -1343,7 +1375,19 @@ function paintAccount(){
   if(show)show.textContent='@'+accountDisplayId();
   const lb=$('#menuAccountLabel');
   if(lb)lb.textContent=inn?'アカウント（@'+accountDisplayId()+'）':'ログイン';
-  for(const id of ['profileBtn','codeBtn','anonRow']){const el=$('#'+id);if(el)el.hidden=!inn}
+  for(const id of ['profileBtn','codeBtn','anonRow','notifBtn']){const el=$('#'+id);if(el)el.hidden=!inn}
+  const bell=$('#bellBtn');if(bell)bell.hidden=!inn;
+  if(!inn){S.notifUnread=0;S.notifs=[]}
+  paintNotif();
+}
+function paintNotif(){
+  const n=S.notifUnread||0;
+  const label=n>99?'99+':String(n);
+  for(const id of ['bellBadge','menuBadge']){const el=$('#'+id);if(el){el.textContent=label;el.hidden=n<=0}}
+  const bell=$('#bellBtn');
+  if(bell)bell.setAttribute('aria-label',n>0?'通知を開く（未読'+n+'件）':'通知を開く');
+  const c=$('#notifCount');
+  if(c)c.textContent=n>0?'未読 '+n+'件':'';
 }
 function clearProfileCache(){
   localStorage.removeItem('name');localStorage.removeItem('avatar');localStorage.removeItem('bio');
@@ -1377,6 +1421,107 @@ function paintAdmin(){
   if(ib)ib.hidden=!inn;
   if(!inn&&S.image){S.image='';const pv=$('#preview');if(pv)pv.hidden=true;const pi=$('#previewImg');if(pi)pi.src='';const fl=$('#file');if(fl)fl.value=''}
 }
+const NOTIF_TEXT={comment:'さんがあなたの投稿にコメントしました',reply:'さんがあなたのコメントに返信しました',like:'さんがあなたの投稿にいいねしました',mention:'さんがあなたをメンションしました'};
+function notifSnippet(body){
+  return String(body||'').replace(/```[A-Za-z0-9_+-]*\n?/g,'').replace(/```/g,'').replace(/\*\*\*|\*\*|\*|`/g,'').trim();
+}
+function renderNotifs(){
+  const el=$('#notifList');
+  if(!S.notifs.length){el.innerHTML='<p class="log-state">通知はありません</p>';return}
+  el.innerHTML=S.notifs.map(n=>{
+    const who=esc(n.actor_name||'匿名')+(n.actor_id?' <span class="uid">@'+esc(n.actor_id)+'</span>':'');
+    const snip=notifSnippet(n.body);
+    return '<button type="button" class="notif-item'+(n.read?'':' unread')+'" data-notif="'+n.id+'">'+avatar(n.actor_name||'匿名',true,'')+'<span class="main"><span class="txt"><b>'+who+'</b>'+esc(NOTIF_TEXT[n.type]||'さんから通知があります')+'</span>'+(snip?'<span class="snippet">'+esc(snip)+'</span>':'')+'<span class="time" style="display:block">'+esc(fmtTime(n.created_at))+'</span></span><span class="notif-dot"'+(n.read?' hidden':'')+'></span></button>';
+  }).join('');
+}
+async function loadNotifs(){
+  const el=$('#notifList');
+  el.innerHTML='<p class="log-state">読み込んでいます</p>';
+  try{
+    const r=await fetch(API+'?notifications=1',{headers:{'x-owner-key':key(),'x-account-token':accountToken()}});
+    if(!r.ok){el.innerHTML='<p class="log-state">通知を読み込めませんでした。ログインをし直してください</p>';return}
+    const data=await r.json();
+    S.notifs=data.notifications||[];
+    S.notifUnread=data.unread||0;
+    paintNotif();
+    renderNotifs();
+  }catch(e){el.innerHTML='<p class="log-state">通知を読み込めませんでした</p>'}
+}
+function openNotifs(){
+  if(!accountToken()){toast('通知はログインが必要です');return}
+  closeMenu();
+  $('#notifDlg').hidden=false;
+  document.body.classList.add('notif-open');
+  document.body.style.overflow='hidden';
+  loadNotifs();
+}
+function closeNotifs(){
+  $('#notifDlg').hidden=true;
+  document.body.classList.remove('notif-open');
+  document.body.style.overflow='';
+}
+async function markNotifRead(id){
+  const r=await send({action:'notifications_read',id});
+  if(r.ok){try{const d=await r.json();if(d.unread!=null)S.notifUnread=d.unread}catch(e){}}
+  paintNotif();
+}
+function expandCommentPath(postId,commentId){
+  const findPath=(list,trail)=>{
+    for(const c of list||[]){
+      if(c.id===commentId)return trail;
+      const r=findPath(c.replies,trail.concat(c.id));
+      if(r)return r;
+    }
+    return null;
+  };
+  const path=findPath(S.comments[postId]||[],[]);
+  if(path)for(const cid of path)S.openCm.add(cid);
+}
+async function jumpToNotif(n){
+  closeNotifs();
+  if(!n.post_id){toast('投稿が見つかりません');return}
+  let post=findPost(n.post_id);
+  if(!post){
+    try{
+      const r=await fetch(API+'?post='+n.post_id,{headers:{'x-owner-key':key(),'x-account-token':accountToken()}});
+      if(r.ok){const data=await r.json();if(data.mentions)Object.assign(S.mentions,data.mentions);if(data.post){S.posts.unshift(data.post);post=data.post}}
+    }catch(e){}
+  }
+  if(!post){toast('投稿が見つかりません。削除された可能性があります');return}
+  if(n.comment_id)S.open.add(n.post_id);
+  render();
+  if(n.comment_id){
+    await loadComments(n.post_id);
+    expandCommentPath(n.post_id,n.comment_id);
+    render();
+  }
+  const target=(n.comment_id&&list.querySelector('.cm[data-cid="'+n.comment_id+'"]'))||list.querySelector('.card[data-id="'+n.post_id+'"]');
+  if(target){
+    target.scrollIntoView({block:'center'});
+    target.classList.add('flash');
+    setTimeout(()=>target.classList.remove('flash'),2000);
+  }
+}
+$('#bellBtn').onclick=openNotifs;
+$('#notifBtn').onclick=openNotifs;
+$('#notifClose').onclick=closeNotifs;
+$('#notifReadAll').onclick=async()=>{
+  const r=await send({action:'notifications_read',all:true});
+  if(r.ok){
+    S.notifs.forEach(n=>n.read=true);
+    S.notifUnread=0;
+    paintNotif();
+    renderNotifs();
+  }else toast('既読にできませんでした');
+};
+$('#notifList').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-notif]');
+  if(!b)return;
+  const n=S.notifs.find(x=>x.id===Number(b.dataset.notif));
+  if(!n)return;
+  if(!n.read){n.read=true;S.notifUnread=Math.max(0,S.notifUnread-1);paintNotif();markNotifRead(n.id)}
+  jumpToNotif(n);
+});
 const LOG_LABELS={post:'投稿',edit:'編集',delete:'削除',comment:'コメント',reply:'返信',delcomment:'コメント削除',admin_delete_post:'管理者削除',admin_delete_comment:'管理者削除',account_delete:'垢削除',account_register:'アカウント登録',account_login_fail:'ログイン失敗'};
 const LOG_PAGE=50;
 let logTypes='',logOffset=0,logBusy=false,logSeq=0,logShown=0,logPending=null;

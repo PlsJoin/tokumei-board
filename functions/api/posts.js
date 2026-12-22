@@ -93,6 +93,9 @@ async function ensure(db){
   try{await db.prepare("update accounts set display_id='Doldo' where login_id='doldo' and (display_id is null or display_id='' or display_id='doldo')").run()}catch(e){}
   try{await db.prepare("update accounts set is_admin=1 where login_id='doldo' and created_at<='2026-12-22 23:59'").run()}catch(e){}
   await db.prepare("create table if not exists account_sessions (token_hash text primary key, login_id text not null, expires_at integer not null)").run();
+  await db.prepare("create table if not exists notifications (id integer primary key autoincrement, login_id text not null, type text not null, actor_owner text, actor_name text, actor_id text, post_id integer, comment_id integer, body text, is_read integer default 0, created_at text)").run();
+  await db.prepare("create index if not exists idx_notif_login on notifications (login_id, id)").run();
+  await db.prepare("create index if not exists idx_notif_unread on notifications (login_id, is_read)").run();
   await db.prepare("create index if not exists idx_rate_bucket_at on rate_events (bucket, at)").run();
   await db.prepare("create index if not exists idx_rate_at on rate_events (at)").run();
   await db.prepare("create index if not exists idx_comments_post on comments (post_id, id)").run();
@@ -228,6 +231,42 @@ async function loadMentions(db,texts){
   }
   return out;
 }
+function mentionIdsIn(body){
+  const text=String(body||'').replace(/```[\s\S]*?```/g,'').replace(/`[^`\n]*`/g,'');
+  const ids=new Set();
+  for(const m of text.matchAll(/(?<![A-Za-z0-9_@.])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])/g))ids.add(m[1].toLowerCase());
+  return [...ids].slice(0,20);
+}
+const NOTIF_PRIORITY={reply:3,comment:2,mention:1,like:0};
+async function notify(db,actor,events){
+  try{
+    const byOwner=new Map();
+    for(const ev of events){
+      if(!ev.owner||ev.owner===actor.owner)continue;
+      const cur=byOwner.get(ev.owner);
+      if(!cur||NOTIF_PRIORITY[ev.type]>NOTIF_PRIORITY[cur.type])byOwner.set(ev.owner,ev);
+    }
+    if(!byOwner.size)return;
+    const accounts=await loadAccountsByOwner(db,[...byOwner.keys()]);
+    for(const [owner,ev] of byOwner){
+      const acc=accounts[owner];
+      if(!acc)continue;
+      if(ev.type==='like'){
+        const dup=await db.prepare('select id from notifications where login_id=? and type=? and post_id=? and actor_owner=? and is_read=0').bind(acc.login_id,'like',ev.postId,actor.owner).first();
+        if(dup)continue;
+      }
+      await db.prepare('insert into notifications (login_id,type,actor_owner,actor_name,actor_id,post_id,comment_id,body,is_read,created_at) values (?,?,?,?,?,?,?,?,0,?)')
+        .bind(acc.login_id,ev.type,actor.owner,actor.name,actor.id||'',ev.postId||null,ev.commentId||null,String(ev.body||'').slice(0,200),jst()).run();
+      await db.prepare('delete from notifications where login_id=? and id not in (select id from notifications where login_id=? order by id desc limit 200)').bind(acc.login_id,acc.login_id).run();
+    }
+  }catch(e){}
+}
+async function mentionEvents(db,body,postId,commentId){
+  const ids=mentionIdsIn(body);
+  if(!ids.length)return [];
+  const rows=(await db.prepare('select login_id,owner from accounts where login_id in ('+ids.map(()=>'?').join(',')+')').bind(...ids).all()).results;
+  return rows.map(r=>({owner:r.owner,type:'mention',postId,commentId,body}));
+}
 async function displayOf(r,profiles,accounts){
   const prof=r.owner?profiles[r.owner]:null;
   if(prof){
@@ -316,6 +355,12 @@ export async function onRequestGet({request,env}){
   const k=request.headers.get('x-owner-key')||'';
   let me=k.length>=16?await hash(k):'';
   const account=await accountFromToken(db,request.headers.get('x-account-token')||'');
+  if(url.searchParams.has('notifications')){
+    if(!account)return json({error:'login_required',message:'通知はログインが必要です'},401);
+    const rows=(await db.prepare('select id,type,actor_name,actor_id,post_id,comment_id,body,is_read,created_at from notifications where login_id=? order by id desc limit 50').bind(account.login_id).all()).results;
+    const un=await db.prepare('select count(*) as c from notifications where login_id=? and is_read=0').bind(account.login_id).first();
+    return json({ok:true,unread:un?un.c:0,notifications:rows.map(r=>({id:r.id,type:r.type,actor_name:r.actor_name||'匿名',actor_id:r.actor_id||'',post_id:r.post_id,comment_id:r.comment_id,body:r.body||'',read:!!r.is_read,created_at:r.created_at}))});
+  }
   const admin=(await isAdmin(request,env))||!!(account&&account.is_admin);
   if(account)me=account.owner;
   if(url.searchParams.has('comments')){
@@ -332,6 +377,20 @@ export async function onRequestGet({request,env}){
     for(const c of rows)dispMap.set(c.id,await displayOf(c,profiles,accounts));
     const mentions=await loadMentions(db,rows.flatMap(c=>[c.body,dispMap.get(c.id).bio]));
     return json({ok:true,post_id:postId,total,truncated:total>rows.length,mentions,comments:buildCommentTree(rows,dispMap,me)});
+  }
+  if(url.searchParams.has('post')){
+    const postId=Number(url.searchParams.get('post'));
+    if(!Number.isInteger(postId))return json({error:'id'},400);
+    const p=await db.prepare("select id,owner,name,body,avatar,anon,likes,created_at,edited_at,(image is not null and image<>'') as has_image from posts where id=?").bind(postId).first();
+    if(!p)return json({error:'notfound'},404);
+    const cnt=await db.prepare('select count(*) as c from comments where post_id=?').bind(postId).first();
+    const likedRow=me?await db.prepare('select post_id from likes where post_id=? and owner=?').bind(postId,me).first():null;
+    const profiles=await loadProfiles(db,[p.owner]);
+    const accounts=await loadAccountsByOwner(db,[p.owner]);
+    const d=await displayOf(p,profiles,accounts);
+    const post={id:p.id,name:d.name,author_id:d.author_id||'',body:p.body||'',image:'',image_url:p.has_image?'/api/posts?image='+p.id:'',avatar:d.hasAvatar?d.avatar:'',anon:d.anon,bio:d.bio,likes:p.likes||0,created_at:p.created_at,edited:!!p.edited_at,edited_at:p.edited_at||'',mine:!!me&&p.owner===me,liked:!!likedRow,comment_count:cnt?cnt.c:0,comments:[]};
+    const mentions=await loadMentions(db,[post.body,post.bio]);
+    return json({ok:true,mentions,post});
   }
   const posts=(await db.prepare("select id,owner,name,body,avatar,anon,likes,created_at,edited_at,(image is not null and image<>'') as has_image from posts order by id desc limit 100").all()).results;
   const ids=posts.map(p=>p.id);
@@ -373,7 +432,9 @@ export async function onRequestGet({request,env}){
     });
   }
   const mentions=await loadMentions(db,out.flatMap(p=>[p.body,p.bio]));
-  return json({admin,me_admin:!!(account&&account.is_admin),me_anon:meAnon,me_profile:meProfile,me_account:account?account.login_id:null,me_account_display:account?(account.display_id||account.login_id):null,mentions,posts:out});
+  let notifUnread=0;
+  if(account){const un=await db.prepare('select count(*) as c from notifications where login_id=? and is_read=0').bind(account.login_id).first();notifUnread=un?un.c:0}
+  return json({admin,me_admin:!!(account&&account.is_admin),me_anon:meAnon,me_profile:meProfile,me_account:account?account.login_id:null,me_account_display:account?(account.display_id||account.login_id):null,notif_unread:notifUnread,mentions,posts:out});
 }
 
 export async function onRequestPost({request,env}){
@@ -411,11 +472,13 @@ export async function onRequestPost({request,env}){
       await db0.batch([
         db0.prepare('delete from comments where post_id=?').bind(aid),
         db0.prepare('delete from likes where post_id=?').bind(aid),
+        db0.prepare('delete from notifications where post_id=?').bind(aid),
         db0.prepare('delete from posts where id=?').bind(aid)
       ]);
     }else{
       const cs=(await db0.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) select c.id,c.post_id,c.owner,c.name,c.body,c.anon from comments c where c.id in (select id from tree)').bind(aid).all()).results;
       for(const c of cs)await addLog(db0,'admin_delete_comment',c.post_id,c.id,c.owner,c.name,c.anon,c.body,'',1);
+      await db0.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) delete from notifications where comment_id in (select id from tree)').bind(aid).run();
       await db0.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) delete from comments where id in (select id from tree)').bind(aid).run();
     }
     return json({ok:true});
@@ -486,7 +549,7 @@ export async function onRequestPost({request,env}){
   if(k.length<16)return json({error:'key'},400);
   let me=await hash(k);
   const account=await accountFromToken(db0,d.account_token||request.headers.get('x-account-token')||'');
-  if(['rename','set_anon','transfer'].includes(d.action)&&!account)return json({error:'login_required',message:'この操作はログインが必要です'},401);
+  if(['rename','set_anon','transfer','notifications_read'].includes(d.action)&&!account)return json({error:'login_required',message:'この操作はログインが必要です'},401);
   if(account)me=account.owner;
   const anon=account?(d.anon?1:0):1;
   const realName=account?(String(d.name||'').trim().slice(0,20)||'匿名'):'匿名';
@@ -547,6 +610,24 @@ export async function onRequestPost({request,env}){
     return json({ok:true,new_key:newKey});
   }
 
+  if(d.action==='notifications_read'){
+    if(d.all){
+      await db.prepare('update notifications set is_read=1 where login_id=? and is_read=0').bind(account.login_id).run();
+    }else{
+      const nid=Number(d.id);
+      if(!Number.isInteger(nid))return json({error:'id'},400);
+      await db.prepare('update notifications set is_read=1 where id=? and login_id=?').bind(nid,account.login_id).run();
+    }
+    const un=await db.prepare('select count(*) as c from notifications where login_id=? and is_read=0').bind(account.login_id).first();
+    return json({ok:true,unread:un?un.c:0});
+  }
+  const makeActor=async()=>{
+    if(!account||anon)return {owner:me,name:'匿名',id:''};
+    const prof=await db.prepare('select name,anon from profiles where owner=?').bind(me).first();
+    if(prof&&prof.anon)return {owner:me,name:'匿名',id:''};
+    return {owner:me,name:(prof&&prof.name)||name,id:account.display_id||account.login_id};
+  };
+
   if(d.action==='set_anon'){
     await syncAnon();
     return json({ok:true,anon:!!anon});
@@ -572,6 +653,7 @@ export async function onRequestPost({request,env}){
     if(account)await ensureProfile();
     const ins=await db.prepare('insert into posts (owner,name,body,image,avatar,anon,likes,created_at) values (?,?,?,?,?,?,0,?) returning id').bind(me,name,body,image,avatar,anon,jst()).first();
     await addLog(db,'post',ins?ins.id:null,null,me,name,anon,body,image?'画像あり':'',0);
+    if(ins)await notify(db,await makeActor(),await mentionEvents(db,body,ins.id,null));
     return json({ok:true});
   }
 
@@ -595,6 +677,7 @@ export async function onRequestPost({request,env}){
     await db.batch([
       db.prepare('delete from comments where post_id=?').bind(id),
       db.prepare('delete from likes where post_id=?').bind(id),
+      db.prepare('delete from notifications where post_id=?').bind(id),
       db.prepare('delete from posts where id=? and owner=?').bind(id,me)
     ]);
     return json({ok:true});
@@ -609,10 +692,15 @@ export async function onRequestPost({request,env}){
   }
 
   if(d.action==='like'){
+    const already=await db.prepare('select post_id from likes where post_id=? and owner=?').bind(id,me).first();
     await db.batch([
       db.prepare('insert or ignore into likes (post_id,owner) values (?,?)').bind(id,me),
       recount()
     ]);
+    if(!already){
+      const post=await db.prepare('select owner,body from posts where id=?').bind(id).first();
+      if(post)await notify(db,await makeActor(),[{owner:post.owner,type:'like',postId:id,commentId:null,body:post.body||''}]);
+    }
     return json({ok:true});
   }
 
@@ -628,12 +716,14 @@ export async function onRequestPost({request,env}){
     const body=String(d.body||'').trim().slice(0,300);
     if(!body)return json({error:'empty'},400);
     if(ngCheck(body))return ngError();
-    const row=await db.prepare('select id from posts where id=?').bind(id).first();
+    const row=await db.prepare('select id,owner from posts where id=?').bind(id).first();
     if(!row)return json({error:'notfound'},404);
     const parentId=d.parent_id==null?null:Number(d.parent_id);
+    let parentOwner=null;
     if(parentId!==null){
       if(!Number.isInteger(parentId))return json({error:'parent'},400);
-      const parent=await db.prepare('select id from comments where id=? and post_id=?').bind(parentId,id).first();
+      const parent=await db.prepare('select id,owner from comments where id=? and post_id=?').bind(parentId,id).first();
+      if(parent)parentOwner=parent.owner;
       if(!parent)return json({error:'parent'},404);
       const depthRow=await db.prepare('with recursive anc(id,parent_id,depth) as (select id,parent_id,1 from comments where id=? union all select c.id,c.parent_id,anc.depth+1 from comments c join anc on c.id=anc.parent_id where anc.depth<10) select max(depth) as depth from anc').bind(parentId).first();
       if(depthRow&&depthRow.depth>=MAX_COMMENT_DEPTH)return json({error:'depth',message:'返信は'+MAX_COMMENT_DEPTH+'段までです'},400);
@@ -646,6 +736,12 @@ export async function onRequestPost({request,env}){
     if(account)await ensureProfile();
     const cins=await db.prepare('insert into comments (post_id,parent_id,owner,name,body,avatar,anon,created_at) values (?,?,?,?,?,?,?,?) returning id').bind(id,parentId,me,name,body,avatar,anon,jst()).first();
     await addLog(db,parentId?'reply':'comment',id,cins?cins.id:null,me,name,anon,body,parentId?'返信先コメントID '+parentId:'',0);
+    if(cins){
+      const events=await mentionEvents(db,body,id,cins.id);
+      if(parentId&&parentOwner)events.push({owner:parentOwner,type:'reply',postId:id,commentId:cins.id,body});
+      if(row.owner&&row.owner!==parentOwner)events.push({owner:row.owner,type:'comment',postId:id,commentId:cins.id,body});
+      await notify(db,await makeActor(),events);
+    }
     return json({ok:true});
   }
 
@@ -654,6 +750,7 @@ export async function onRequestPost({request,env}){
     if(row){
       const cs=(await db.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) select c.id,c.post_id,c.owner,c.name,c.body,c.anon from comments c where c.id in (select id from tree)').bind(id).all()).results;
       for(const c of cs)await addLog(db,'delcomment',c.post_id,c.id,c.owner,c.name,c.anon,c.body,'',0);
+      await db.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) delete from notifications where comment_id in (select id from tree)').bind(id).run();
       await db.prepare('with recursive tree(id) as (select id from comments where id=? union all select c.id from comments c join tree t on c.parent_id=t.id) delete from comments where id in (select id from tree)').bind(id).run();
     }
     return json({ok:true});
