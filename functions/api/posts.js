@@ -74,7 +74,9 @@ function jst(){
 async function addLog(db,type,postId,commentId,owner,name,anon,body,detail,actorAdmin){
   try{await db.prepare('insert into logs (type,post_id,comment_id,owner,name,anon,body,detail,actor_admin,created_at) values (?,?,?,?,?,?,?,?,?,?)').bind(type,postId||null,commentId||null,owner||'',name||'',anon?1:0,String(body||'').slice(0,1000),String(detail||'').slice(0,1000),actorAdmin?1:0,jst()).run()}catch(e){}
 }
+let ensured=false;
 async function ensure(db){
+  if(ensured)return;
   await db.prepare("create table if not exists posts (id integer primary key autoincrement, owner text, name text, body text, image text, likes integer default 0, created_at text)").run();
   for(const c of ["owner text","name text","image text","avatar text","anon integer default 0","edited_at text"]){try{await db.prepare("alter table posts add column "+c).run()}catch(e){}}
   await db.prepare("create table if not exists comments (id integer primary key autoincrement, post_id integer not null, owner text, name text, body text, created_at text)").run();
@@ -85,6 +87,7 @@ async function ensure(db){
   await db.prepare("create table if not exists profiles (owner text primary key, name text, avatar text, anon integer default 0, bio text)").run();
   try{await db.prepare("alter table profiles add column bio text").run()}catch(e){}
   await db.prepare("create table if not exists logs (id integer primary key autoincrement, type text, post_id integer, comment_id integer, owner text, name text, anon integer default 0, body text, detail text, actor_admin integer default 0, created_at text)").run();
+  for(const c of ["type text","post_id integer","comment_id integer","owner text","name text","anon integer default 0","body text","detail text","actor_admin integer default 0","created_at text"]){try{await db.prepare("alter table logs add column "+c).run()}catch(e){}}
   await db.prepare("create table if not exists rate_events (bucket text not null, at integer not null)").run();
   await db.prepare("create table if not exists accounts (login_id text primary key, owner text not null, pw_salt text not null, pw_hash text not null, iterations integer not null, created_at text)").run();
   await db.prepare("create table if not exists account_sessions (token_hash text primary key, login_id text not null, expires_at integer not null)").run();
@@ -92,6 +95,7 @@ async function ensure(db){
   await db.prepare("create index if not exists idx_rate_at on rate_events (at)").run();
   await db.prepare("create index if not exists idx_comments_post on comments (post_id, id)").run();
   await db.prepare("create index if not exists idx_comments_parent on comments (parent_id)").run();
+  ensured=true;
 }
 
 const MAX_IMAGE_BYTES=300*1024;
