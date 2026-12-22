@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>匿名掲示板</title>
+<script>try{var _m=localStorage.getItem('colorMode');if(_m!=='dark'&&_m!=='light')_m=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=_m}catch(e){document.documentElement.dataset.theme='light'}</script>
 <style>
-:root{--desk:#ffffff;--paper:#ffffff;--panel:#ffffff;--ink:#111111;--sub:#666666;--rule:#e0e0e0;--ai:#007aff;--ai-text:#ffffff;--ai-soft:#f2f2f2;--shu:#c62828;--shu-soft:#fdecea;--hover:#f7f7f8;--bar:#f2f2f2;--switch-off:#e9e9ea}
-@media (prefers-color-scheme:dark){:root{--desk:#000000;--paper:#111111;--panel:#1a1a1a;--ink:#eeeeee;--sub:#999999;--rule:#333333;--ai:#0a84ff;--ai-text:#ffffff;--ai-soft:#222222;--shu:#ff6b60;--shu-soft:#3a1d1a;--hover:#1d1d1f;--bar:#222222;--switch-off:#39393d}}
+:root{color-scheme:light;--desk:#ffffff;--paper:#ffffff;--panel:#ffffff;--ink:#111111;--sub:#666666;--rule:#e0e0e0;--ai:#007aff;--ai-text:#ffffff;--ai-soft:#f2f2f2;--shu:#c62828;--shu-soft:#fdecea;--hover:#f7f7f8;--bar:#f2f2f2;--switch-off:#e9e9ea}
+:root[data-theme="dark"]{color-scheme:dark;--desk:#000000;--paper:#111111;--panel:#1a1a1a;--ink:#eeeeee;--sub:#999999;--rule:#333333;--ai:#0a84ff;--ai-text:#ffffff;--ai-soft:#222222;--shu:#ff6b60;--shu-soft:#3a1d1a;--hover:#1d1d1f;--bar:#222222;--switch-off:#39393d}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
 html,body{overflow-x:clip;overscroll-behavior-y:none}
@@ -255,6 +256,9 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 .log-date-field{flex:1 1 130px}
 .log-reset{flex:1 1 100%}
 }
+.theme-btn{margin-left:auto;border:1px solid var(--rule);background:transparent;color:var(--ink);border-radius:4px;padding:7px 12px;font-size:13px;font-weight:700;min-height:36px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.theme-btn:hover{background:var(--hover)}
+.theme-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -262,6 +266,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <header>
 <button class="menu-btn" id="menuBtn" aria-label="メニューを開く" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <h1>匿名掲示板 <span class="admin-badge" id="adminBadge" hidden>管理者</span></h1>
+<button type="button" class="theme-btn" aria-label="ダークモードに切り替える"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z"/></svg><span class="theme-label">ダーク</span></button>
 </header>
 <div class="overlay" id="overlay"></div>
 <aside class="sidebar" id="menu" aria-hidden="true">
@@ -1096,6 +1101,10 @@ paintMe();
 paintAccount();
 if(text.value)setCompose(true);
 load();
+
+function paintThemeBtn(){const b=document.querySelector('.theme-btn');if(!b)return;const dark=document.documentElement.dataset.theme==='dark';b.querySelector('.theme-label').textContent=dark?'ライト':'ダーク';b.setAttribute('aria-label',dark?'ライトモードに切り替える':'ダークモードに切り替える');b.setAttribute('aria-pressed',String(dark))}
+document.querySelector('.theme-btn').addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;try{localStorage.setItem('colorMode',next)}catch(e){}paintThemeBtn()});
+paintThemeBtn();
 </script>
 </body>
 </html>
