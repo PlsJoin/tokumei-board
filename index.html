@@ -101,6 +101,8 @@ img.av{object-fit:cover;background:var(--hover)}
 .act:hover{color:var(--ink)}
 .act:active{transform:translateY(1px)}
 .act.c.on{color:var(--ink);font-weight:800}
+.chev2{display:inline-block;font-size:15px;line-height:1;transition:transform .15s}
+.act.c.on .chev2,.cm-toggle.on .chev2{transform:rotate(90deg)}
 .act.like:hover{color:var(--shu)}
 .act.like.liked{color:var(--shu);font-weight:800}
 .act.like.liked svg{fill:var(--shu)}
@@ -110,6 +112,7 @@ img.av{object-fit:cover;background:var(--hover)}
 .cm .body{font-size:14px;line-height:1.75}
 .cm-toggle{border:none;background:transparent;color:var(--sub);font-size:13px;padding:6px 8px 6px 0;border-radius:4px;min-height:32px}
 .cm-toggle:hover{color:var(--ink);text-decoration:underline}
+.cm-toggle.on{color:var(--ink);font-weight:700}
 .cm-note{font-size:12px;color:var(--sub);margin:0 0 10px}
 .replies{margin:10px 0 0;padding-left:12px;border-left:1px solid var(--rule)}
 .cm-form{display:flex;gap:8px;align-items:center}
@@ -709,7 +712,7 @@ function commentHtml(c,postId,depth){
   let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><button type="button" class="name-btn" data-act="profile" data-cid="'+c.id+'">'+esc(c.name)+'</button>'+uidHtml(c.author_id)+'<span class="t">'+esc(fmtTime(c.created_at))+(c.edited?' 編集済み':'')+'</span>'+
     ((c.mine||S.admin)?'<span class="own"><button class="d" data-act="delcm" data-cid="'+c.id+'">削除</button></span>':'')+
     '</div><div class="body">'+richText(c.body)+'</div>'+
-    '<button class="cm-toggle" data-act="togglecm" data-cid="'+c.id+'">返信 '+n+'件</button>';
+    '<button class="cm-toggle'+(open?' on':'')+'" data-act="togglecm" data-cid="'+c.id+'" aria-expanded="'+open+'">返信 '+n+'件 <span class="chev2" aria-hidden="true">›</span></button>';
   if(open){
     h+='<div class="replies">'+(c.replies||[]).map(r=>commentHtml(r,postId,depth+1)).join('')+
       (depth<5
@@ -741,7 +744,7 @@ function card(p){
     body+
     ((p.image_url||p.image)?'<img class="pic" src="'+esc(p.image_url||p.image)+'" alt="添付画像" loading="lazy" decoding="async" data-act="zoom">':'')+
     '<div class="bar">'+
-    '<button class="act c'+(open?' on':'')+'" data-act="toggle" aria-label="コメント">'+ICON.cm+'<span>コメント '+n+'件</span></button>'+
+    '<button class="act c'+(open?' on':'')+'" data-act="toggle" aria-label="コメント" aria-expanded="'+open+'">'+ICON.cm+'<span>コメント '+n+'件</span><span class="chev2" aria-hidden="true">›</span></button>'+
     '<button class="act like'+(p.liked?' liked':'')+'" data-act="like" aria-label="'+(p.liked?'いいねを取り消す':'いいね')+'">'+ICON.heart+'<span>'+p.likes+'</span></button>'+
     '</div>'+
     (open?commentsHtml(p):'')+
