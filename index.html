@@ -94,7 +94,7 @@ img.av{object-fit:cover;background:var(--hover)}
 .codeblock pre code{background:transparent;border:none;padding:0;font-size:13px;line-height:1.6;overflow-wrap:normal}
 .code-copy{position:absolute;top:8px;right:8px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:4px;padding:4px 10px;font-size:12px;font-weight:600;min-height:32px}
 .code-copy:hover{background:var(--hover)}
-.fmt-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.fmt-btn{border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:4px;padding:0 14px;min-height:40px;font-size:14px;line-height:1}.fmt-btn:hover{background:var(--hover)}.fmt-btn:active{background:var(--bar);transform:translateY(1px)}.fmt-btn b{font-weight:800}.fmt-btn i{font-style:italic}.fmt-btn code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}.comments .fmt-bar,.replies .fmt-bar{margin-bottom:6px}.edit-wrap .fmt-bar{margin-top:6px;margin-bottom:6px}.edit-wrap .edit-area{margin-top:0}
+.fmt-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.fmt-btn{border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:4px;padding:0 14px;min-height:40px;font-size:14px;line-height:1}.fmt-btn:hover{background:var(--hover)}.fmt-btn:active{background:var(--bar);transform:translateY(1px)}.fmt-btn b{font-weight:800}.fmt-btn i{font-style:italic}.fmt-btn code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}.fmt-btn.on{border-color:var(--ai);background:var(--ai);color:var(--ai-text);font-weight:700}.fmt-btn.on:hover{background:var(--ai);filter:brightness(1.08)}.fmt-btn.on:active{background:var(--ai);filter:brightness(.94)}.comments .fmt-bar,.replies .fmt-bar{margin-bottom:6px}.edit-wrap .fmt-bar{margin-top:6px;margin-bottom:6px}.edit-wrap .edit-area{margin-top:0}
 .pic{display:block;margin-top:12px;max-width:100%;width:auto;height:auto;max-height:420px;border-radius:4px;border:1px solid var(--rule);cursor:zoom-in;object-fit:cover;background:var(--hover)}
 .edit-area{width:100%;margin-top:6px;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;line-height:1.7;padding:10px 12px;resize:vertical;min-height:84px}
 .row{display:flex;gap:8px;margin-top:8px}
@@ -316,7 +316,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <div class="compose" id="composeBody" hidden>
 <div class="av" id="cAv"></div>
 <div class="right" data-fmt-wrap>
-<div class="fmt-bar" role="toolbar" aria-label="書式"><button type="button" class="fmt-btn" data-fmt="bold" aria-label="太字"><b>太字</b></button><button type="button" class="fmt-btn" data-fmt="italic" aria-label="斜体"><i>斜体</i></button><button type="button" class="fmt-btn" data-fmt="code" aria-label="コード"><code>コード</code></button><button type="button" class="fmt-btn" data-fmt="block" aria-label="コードブロック"><code>コードブロック</code></button></div>
+<div class="fmt-bar" role="toolbar" aria-label="書式"><button type="button" class="fmt-btn" data-fmt="bold" aria-pressed="false" aria-label="太字"><b>太字</b></button><button type="button" class="fmt-btn" data-fmt="italic" aria-pressed="false" aria-label="斜体"><i>斜体</i></button><button type="button" class="fmt-btn" data-fmt="code" aria-pressed="false" aria-label="コード"><code>コード</code></button><button type="button" class="fmt-btn" data-fmt="block" aria-pressed="false" aria-label="コードブロック"><code>コードブロック</code></button></div>
 <div id="text" class="rich-editor" data-maxlength="500" data-placeholder="困っていること、聞きたいことを書く" role="textbox" aria-multiline="true" aria-label="投稿本文"></div>
 <div class="preview" id="preview" hidden><img id="previewImg" alt=""><button type="button" id="rmImg" aria-label="画像を外す">×</button></div>
 <div class="tools">
@@ -672,10 +672,10 @@ function countReplies(c){return (c.replies||[]).reduce((a,r)=>a+1+countReplies(r
 
 function fmtBar(){
   return '<div class="fmt-bar" role="toolbar" aria-label="書式">'
-    +'<button type="button" class="fmt-btn" data-fmt="bold" aria-label="太字"><b>太字</b></button>'
-    +'<button type="button" class="fmt-btn" data-fmt="italic" aria-label="斜体"><i>斜体</i></button>'
-    +'<button type="button" class="fmt-btn" data-fmt="code" aria-label="コード"><code>コード</code></button>'
-    +'<button type="button" class="fmt-btn" data-fmt="block" aria-label="コードブロック"><code>コードブロック</code></button>'
+    +'<button type="button" class="fmt-btn" data-fmt="bold" aria-pressed="false" aria-label="太字"><b>太字</b></button>'
+    +'<button type="button" class="fmt-btn" data-fmt="italic" aria-pressed="false" aria-label="斜体"><i>斜体</i></button>'
+    +'<button type="button" class="fmt-btn" data-fmt="code" aria-pressed="false" aria-label="コード"><code>コード</code></button>'
+    +'<button type="button" class="fmt-btn" data-fmt="block" aria-pressed="false" aria-label="コードブロック"><code>コードブロック</code></button>'
     +'</div>';
 }
 function editorHtml(md){
@@ -768,6 +768,55 @@ function enhanceRichEditor(el){
 function enhanceRichEditors(root){
   (root||document).querySelectorAll('.rich-editor').forEach(enhanceRichEditor);
 }
+function selectionElement(field){
+  const sel=window.getSelection();
+  if(!sel.rangeCount)return null;
+  const node=sel.getRangeAt(0).startContainer;
+  if(!field.contains(node))return null;
+  return node.nodeType===1?node:node.parentElement;
+}
+function fmtState(field){
+  const el=selectionElement(field);
+  if(!el)return null;
+  const pre=el.closest('pre');
+  let bold=!!el.closest('strong,b'),italic=!!el.closest('em,i');
+  try{
+    bold=document.queryCommandState('bold');
+    italic=document.queryCommandState('italic');
+  }catch(e){}
+  return{bold:!!bold,italic:!!italic,code:!pre&&!!el.closest('code'),block:!!pre};
+}
+function updateFmtBars(){
+  document.querySelectorAll('[data-fmt-wrap]').forEach(wrap=>{
+    const field=wrap.querySelector('.rich-editor');
+    const st=field?fmtState(field):null;
+    wrap.querySelectorAll('[data-fmt]').forEach(b=>{
+      const on=!!(st&&st[b.dataset.fmt]);
+      b.classList.toggle('on',on);
+      b.setAttribute('aria-pressed',String(on));
+    });
+  });
+}
+function plainRangeOffsets(field){
+  const sel=window.getSelection();
+  if(!sel.rangeCount)return null;
+  const range=sel.getRangeAt(0);
+  if(!field.contains(range.startContainer)||!field.contains(range.endContainer))return null;
+  const pre=range.cloneRange();
+  pre.selectNodeContents(field);
+  pre.setEnd(range.startContainer,range.startOffset);
+  const start=pre.toString().replace(/\u200b/g,'').length;
+  pre.setEnd(range.endContainer,range.endOffset);
+  const end=pre.toString().replace(/\u200b/g,'').length;
+  return{start,end};
+}
+function unwrapFmt(field,el){
+  const off=plainRangeOffsets(field);
+  const frag=document.createDocumentFragment();
+  while(el.firstChild)frag.appendChild(el.firstChild);
+  el.replaceWith(frag);
+  if(off)setPlainRange(field,off.start,off.end);
+}
 function wrapSelection(field,tag){
   const sel=window.getSelection();
   if(!sel.rangeCount)return;
@@ -790,20 +839,28 @@ function applyFmt(field,kind){
   field.focus();
   if(kind==='bold')document.execCommand('bold');
   else if(kind==='italic')document.execCommand('italic');
-  else if(kind==='code')wrapSelection(field,'code');
+  else if(kind==='code'){
+    const el=selectionElement(field);
+    const pre=el?el.closest('pre'):null;
+    const code=el&&!pre?el.closest('code'):null;
+    if(code&&field.contains(code))unwrapFmt(field,code);
+    else if(!pre)wrapSelection(field,'code');
+  }
   else if(kind==='block'){
-    const sel=window.getSelection();
-    const node=sel.rangeCount?sel.getRangeAt(0).startContainer:null;
-    const pre=node&&(node.nodeType===1?node:node.parentElement).closest&&field.contains(node)?(node.nodeType===1?node:node.parentElement).closest('pre'):null;
+    const el=selectionElement(field);
+    const pre=el?el.closest('pre'):null;
     if(pre&&field.contains(pre)){
-      const frag=document.createDocumentFragment();
-      while(pre.firstChild)frag.appendChild(pre.firstChild);
-      pre.replaceWith(frag);
+      const inner=pre.children.length===1&&pre.firstElementChild.tagName==='CODE'?pre.firstElementChild:null;
+      if(inner)while(inner.firstChild)pre.insertBefore(inner.firstChild,inner);
+      if(inner)inner.remove();
+      unwrapFmt(field,pre);
     }else wrapSelection(field,'pre');
   }
   const max=field.maxLength;
   if(max>0&&field.value.length>max)toast('文字数の上限を超えます');
   field.dispatchEvent(new Event('input',{bubbles:true}));
+  updateFmtBars();
+  requestAnimationFrame(updateFmtBars);
 }
 document.addEventListener('mousedown',e=>{
   if(e.target.closest&&e.target.closest('[data-fmt]'))e.preventDefault();
@@ -815,6 +872,13 @@ document.addEventListener('click',e=>{
   const field=wrap?wrap.querySelector('.rich-editor,textarea,input'):null;
   applyFmt(field,b.dataset.fmt);
 });
+document.addEventListener('selectionchange',updateFmtBars);
+document.addEventListener('input',e=>{
+  if(e.target.classList&&e.target.classList.contains('rich-editor'))updateFmtBars();
+});
+document.addEventListener('focusin',updateFmtBars);
+document.addEventListener('focusout',()=>setTimeout(updateFmtBars,0));
+document.addEventListener('keyup',updateFmtBars);
 function commentHtml(c,postId,depth){
   depth=depth||c.depth||1;
   const n=countReplies(c);
