@@ -82,6 +82,11 @@ img.av{object-fit:cover;background:var(--hover)}
 .own button:hover{background:var(--hover);color:var(--ink)}
 .own button.d:hover{color:var(--shu)}
 .body{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:15px;line-height:1.7;margin-top:2px}
+.body strong,.confirm-body strong,.me-bio strong,.user-bio strong,.fmt-preview strong{font-weight:800}
+.body em,.confirm-body em,.me-bio em,.user-bio em,.fmt-preview em{font-style:oblique 14deg}
+.fmt-preview{margin-top:8px;border:1px solid var(--rule);border-radius:4px;padding:8px 12px;font-size:15px;line-height:1.7;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+.fmt-preview .lbl{display:block;font-size:12px;color:var(--sub);font-weight:700;margin-bottom:2px}
+.fmt-preview.small{margin-top:6px;padding:6px 10px;font-size:14px;line-height:1.6}
 .body a,.me-bio a,.user-bio a,.confirm-body a{color:var(--ai);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;word-break:break-word}
 .body a:visited,.me-bio a:visited,.user-bio a:visited,.confirm-body a:visited{color:var(--ai)}
 .body a:focus-visible,.me-bio a:focus-visible,.user-bio a:focus-visible,.confirm-body a:focus-visible{outline:2px solid var(--ai);outline-offset:2px;border-radius:2px}
@@ -100,8 +105,8 @@ img.av{object-fit:cover;background:var(--hover)}
 .act svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .act:hover{color:var(--ink)}
 .act:active{transform:translateY(1px)}
-.act.c.on{color:var(--ink);font-weight:800}
-.chev2{display:inline-block;font-size:15px;line-height:1;transition:transform .15s}
+.act.c{padding:10px 14px;min-height:48px}.act.c.on{color:var(--ink);font-weight:800}
+.chev2{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:none;transition:transform .15s}.chev2 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .act.c.on .chev2,.cm-toggle.on .chev2{transform:rotate(90deg)}
 .act.like:hover{color:var(--shu)}
 .act.like.liked{color:var(--shu);font-weight:800}
@@ -110,7 +115,7 @@ img.av{object-fit:cover;background:var(--hover)}
 .cm{display:flex;gap:10px;margin-bottom:16px}
 .cm .head b{font-size:14px}
 .cm .body{font-size:14px;line-height:1.75}
-.cm-toggle{border:none;background:transparent;color:var(--sub);font-size:13px;padding:6px 8px 6px 0;border-radius:4px;min-height:32px}
+.cm-toggle{display:inline-flex;align-items:center;gap:4px;border:none;background:transparent;color:var(--sub);font-size:14px;font-weight:700;padding:10px 14px 10px 0;border-radius:4px;min-height:44px;min-width:44px}
 .cm-toggle:hover{color:var(--ink);text-decoration:underline}
 .cm-toggle.on{color:var(--ink);font-weight:700}
 .cm-note{font-size:12px;color:var(--sub);margin:0 0 10px}
@@ -315,6 +320,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <div class="right" data-fmt-wrap>
 <div class="fmt-bar" role="toolbar" aria-label="書式"><button type="button" class="fmt-btn" data-fmt="bold" aria-label="太字"><b>太字</b></button><button type="button" class="fmt-btn" data-fmt="italic" aria-label="斜体"><i>斜体</i></button><button type="button" class="fmt-btn" data-fmt="code" aria-label="コード"><code>コード</code></button><button type="button" class="fmt-btn" data-fmt="block" aria-label="コードブロック"><code>コードブロック</code></button></div>
 <textarea id="text" maxlength="500" rows="3" placeholder="困っていること、聞きたいことを書く"></textarea>
+<div class="fmt-preview" id="fmtPreview" hidden><span class="lbl">プレビュー</span><span id="fmtPreviewBody"></span></div>
 <div class="preview" id="preview" hidden><img id="previewImg" alt=""><button type="button" id="rmImg" aria-label="画像を外す">×</button></div>
 <div class="tools">
 <button type="button" class="icon-btn" id="imgBtn" aria-label="画像を追加" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg></button>
@@ -471,6 +477,7 @@ function trimUrl(url){
   return url.slice(0,end);
 }
 function inlineHtml(text){
+  text=text.replace(/＊/g,'*');
   let out='',plain='',i=0;
   const flush=()=>{out+=esc(plain);plain=''};
   while(i<text.length){
@@ -484,15 +491,16 @@ function inlineHtml(text){
         i=end+1;continue;
       }
     }
-    if((rest.startsWith('***')||rest.startsWith('**')||rest[0]==='*')&&!(i>0&&/[A-Za-z0-9]/.test(text[i-1]))){
+    if((rest.startsWith('***')||rest.startsWith('**')||rest[0]==='*')&&!(rest[0]==='*'&&rest[1]!=='*'&&i>0&&/[A-Za-z0-9]/.test(text[i-1]))){
       const mark=rest.startsWith('***')?'***':rest.startsWith('**')?'**':'*';
       const end=text.indexOf(mark,i+mark.length);
       if(end>i+mark.length){
         const inner=text.slice(i+mark.length,end);
-        if(!/^\s|\s$/.test(inner)&&(mark!=='*'||!inner.includes('\n'))){
+        const core=inner.trim();
+        if(core&&(mark!=='*'||!inner.includes('\n'))){
           flush();
           const tag=mark==='***'?['<strong><em>','</em></strong>']:mark==='**'?['<strong>','</strong>']:['<em>','</em>'];
-          out+=tag[0]+inlineHtml(inner)+tag[1];
+          out+=esc(inner.slice(0,inner.indexOf(core)))+tag[0]+inlineHtml(core)+tag[1]+esc(inner.slice(inner.indexOf(core)+core.length));
           i=end+mark.length;continue;
         }
       }
@@ -673,6 +681,11 @@ function fmtBar(){
     +'<button type="button" class="fmt-btn" data-fmt="block" aria-label="コードブロック"><code>コードブロック</code></button>'
     +'</div>';
 }
+function fmtPreviewHtml(value){
+  const v=String(value||'');
+  const has=/\*|＊|`/.test(v);
+  return '<div class="fmt-preview small" data-fmt-preview'+(has?'':' hidden')+'><span class="lbl">プレビュー</span><span data-fmt-preview-body>'+(has?richText(v):'')+'</span></div>';
+}
 function applyFmt(field,kind){
   if(!field)return;
   const marks={bold:['**','**'],italic:['*','*'],code:['`','`']};
@@ -712,11 +725,11 @@ function commentHtml(c,postId,depth){
   let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><button type="button" class="name-btn" data-act="profile" data-cid="'+c.id+'">'+esc(c.name)+'</button>'+uidHtml(c.author_id)+'<span class="t">'+esc(fmtTime(c.created_at))+(c.edited?' 編集済み':'')+'</span>'+
     ((c.mine||S.admin)?'<span class="own"><button class="d" data-act="delcm" data-cid="'+c.id+'">削除</button></span>':'')+
     '</div><div class="body">'+richText(c.body)+'</div>'+
-    '<button class="cm-toggle'+(open?' on':'')+'" data-act="togglecm" data-cid="'+c.id+'" aria-expanded="'+open+'">返信 '+n+'件 <span class="chev2" aria-hidden="true">›</span></button>';
+    '<button class="cm-toggle'+(open?' on':'')+'" data-act="togglecm" data-cid="'+c.id+'" aria-expanded="'+open+'">返信 '+n+'件 <span class="chev2" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span></button>';
   if(open){
     h+='<div class="replies">'+(c.replies||[]).map(r=>commentHtml(r,postId,depth+1)).join('')+
       (depth<5
-        ?'<div data-fmt-wrap>'+fmtBar()+'<div class="cm-form"><input maxlength="300" placeholder="返信を書く" data-rdraft="'+c.id+'" value="'+esc(d)+'"><button class="btn small" data-act="reply" data-cid="'+c.id+'">送信</button></div></div>'
+        ?'<div data-fmt-wrap>'+fmtBar()+'<div class="cm-form"><input maxlength="300" placeholder="返信を書く" data-rdraft="'+c.id+'" value="'+esc(d)+'"><button class="btn small" data-act="reply" data-cid="'+c.id+'">送信</button></div>'+fmtPreviewHtml(d)+'</div>'
         :'<p class="cm-note">返信は5段までです</p>')+'</div>';
   }
   return h+'</div></div>';
@@ -728,7 +741,7 @@ function commentsHtml(p){
   const note=meta&&meta.truncated?'<p class="cm-note">新しい200件を表示しています（全'+meta.total+'件）</p>':'';
   const d=S.drafts[p.id]||'';
   return '<div class="comments">'+note+items+
-    '<div data-fmt-wrap>'+fmtBar()+'<div class="cm-form"><input maxlength="300" placeholder="コメントを書く" data-draft="'+p.id+'" value="'+esc(d)+'"><button class="btn small" data-act="comment">送信</button></div></div></div>';
+    '<div data-fmt-wrap>'+fmtBar()+'<div class="cm-form"><input maxlength="300" placeholder="コメントを書く" data-draft="'+p.id+'" value="'+esc(d)+'"><button class="btn small" data-act="comment">送信</button></div>'+fmtPreviewHtml(d)+'</div></div>';
 }
 
 function card(p){
@@ -737,14 +750,14 @@ function card(p){
   const n=p.comment_count!=null?p.comment_count:(p.comments||[]).length;
   const own=!editing&&((p.mine||S.admin))?'<span class="own">'+(p.mine?'<button data-act="edit">編集</button>':'')+'<button class="d" data-act="del">削除</button></span>':'';
   const body=editing
-    ?'<div class="edit-wrap" data-fmt-wrap>'+fmtBar()+'<textarea class="edit-area" maxlength="500">'+esc(p.body)+'</textarea><div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div></div>'
+    ?'<div class="edit-wrap" data-fmt-wrap>'+fmtBar()+'<textarea class="edit-area" maxlength="500">'+esc(p.body)+'</textarea>'+fmtPreviewHtml(p.body)+'<div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div></div>'
     :(p.body?'<div class="body">'+richText(p.body)+'</div>':'');
   return '<article class="card" data-id="'+p.id+'">'+avatar(p.name,false,p.avatar)+'<div class="main">'+
     '<div class="head"><button type="button" class="name-btn" data-act="profile">'+esc(p.name)+'</button>'+uidHtml(p.author_id)+'<span class="t">'+esc(fmtTime(p.created_at))+(p.edited?' 編集済み':'')+'</span>'+own+'</div>'+
     body+
     ((p.image_url||p.image)?'<img class="pic" src="'+esc(p.image_url||p.image)+'" alt="添付画像" loading="lazy" decoding="async" data-act="zoom">':'')+
     '<div class="bar">'+
-    '<button class="act c'+(open?' on':'')+'" data-act="toggle" aria-label="コメント" aria-expanded="'+open+'">'+ICON.cm+'<span>コメント '+n+'件</span><span class="chev2" aria-hidden="true">›</span></button>'+
+    '<button class="act c'+(open?' on':'')+'" data-act="toggle" aria-label="コメント" aria-expanded="'+open+'">'+ICON.cm+'<span>コメント '+n+'件</span><span class="chev2" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></span></button>'+
     '<button class="act like'+(p.liked?' liked':'')+'" data-act="like" aria-label="'+(p.liked?'いいねを取り消す':'いいね')+'">'+ICON.heart+'<span>'+p.likes+'</span></button>'+
     '</div>'+
     (open?commentsHtml(p):'')+
@@ -974,6 +987,13 @@ list.addEventListener('input',e=>{
   if(d)S.drafts[d]=e.target.value;
   const rd=e.target.dataset&&e.target.dataset.rdraft;
   if(rd)S.rdrafts[rd]=e.target.value;
+  const wrap=e.target.closest&&e.target.closest('[data-fmt-wrap]');
+  const pv=wrap&&wrap.querySelector('[data-fmt-preview]');
+  if(pv){
+    const has=/\*|＊|`/.test(e.target.value);
+    pv.hidden=!has;
+    if(has)pv.querySelector('[data-fmt-preview-body]').innerHTML=richText(e.target.value);
+  }
 });
 list.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&!e.isComposing&&e.target.dataset&&(e.target.dataset.draft||e.target.dataset.rdraft)){
@@ -989,6 +1009,9 @@ function updateCount(){
   const n=text.value.length;
   count.textContent=n+' / 500';
   count.classList.toggle('warn',n>=480);
+  const hasFmt=/\*|＊|`/.test(text.value);
+  $('#fmtPreview').hidden=!hasFmt;
+  if(hasFmt)$('#fmtPreviewBody').innerHTML=richText(text.value);
 }
 text.value=localStorage.getItem('draft')||'';
 updateCount();
