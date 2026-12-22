@@ -429,7 +429,7 @@ export async function onRequestPost({request,env}){
       ]);
       if(hit)return rateError(hit);
       const exists=await db0.prepare('select login_id from accounts where login_id=?').bind(loginId).first();
-      if(exists)return json({error:'exists',message:'そのログインIDはすでに使われています'},409);
+      if(exists)return json({error:'exists',message:'そのログインIDはすでに使われています。別のIDにしてください'},409);
       const bound=await db0.prepare('select login_id from accounts where owner=?').bind(owner0).first();
       if(bound)return json({error:'bound',message:'この垢はすでにアカウントに紐付いています'},409);
       const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
@@ -437,7 +437,7 @@ export async function onRequestPost({request,env}){
       try{
         await db0.prepare('insert into accounts (login_id,owner,pw_salt,pw_hash,iterations,created_at) values (?,?,?,?,?,?)').bind(loginId,owner0,salt,ph,PBKDF2_ITERATIONS,jst()).run();
       }catch(e){
-        return json({error:'exists',message:'そのログインIDはすでに使われています'},409);
+        return json({error:'exists',message:'そのログインIDはすでに使われています。別のIDにしてください'},409);
       }
       if(!regAdmin)await db0.prepare('insert into rate_events (bucket,at) values (?,?)').bind('register_day:ip:'+ipHash0,Date.now()).run();
       const token=await createAccountSession(db0,loginId);

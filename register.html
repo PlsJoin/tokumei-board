@@ -57,14 +57,14 @@ input:disabled{opacity:.55}
 <div class="wrap">
 <div id="registerMain">
 <h1>新規登録</h1>
-<p class="hint"><strong>アカウントを新しく作る人</strong>の画面です。<br>ログインIDとパスワードを決めて登録します。今のプロフィール・投稿・コメントがアカウントに紐付きます。</p>
+<p class="hint"><strong>アカウントを新しく作る人</strong>の画面です。<br>ログインIDは自分で決めます。パスワードと一緒に決めて登録します。今のプロフィール・投稿・コメントがアカウントに紐付きます。</p>
 <div class="logged-in" id="loggedInBox" hidden></div>
 <form id="registerForm" novalidate>
 <div class="form-error" id="error" role="alert" hidden></div>
 <div>
-<label for="loginId">ログインID</label>
-<input id="loginId" autocomplete="username" maxlength="20" placeholder="例: doldo">
-<p class="field-note">英数字と_で3〜20字です。</p>
+<label for="loginId">ログインID（自分で決めます）</label>
+<input id="loginId" autocomplete="username" maxlength="20" placeholder="例: taro_123">
+<p class="field-note">好きなIDを自分で決めてください。英数字と_で3〜20字です。大文字は小文字に直して登録します。すでに使われているIDは登録できません。</p>
 </div>
 <div>
 <label for="password">パスワード</label>
