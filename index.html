@@ -116,6 +116,19 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg .foot{display:flex;justify-content:flex-end;gap:8px}
 .dlg .foot .btn{min-height:44px;padding:10px 22px;font-size:15px}
 .dlg .foot .btn.ghost{border-color:var(--sub)}
+.dlg .pane{display:flex;flex-direction:column;gap:14px}
+.dlg .pane[hidden]{display:none}
+.dlg .pane .hint{margin:0;line-height:1.7}
+.dlg .pane .foot{margin-top:6px}
+.auth-tabs{display:flex;border:1px solid var(--rule);border-radius:4px;overflow:hidden}
+.auth-tab{flex:1;border:none;background:transparent;color:var(--sub);font-size:15px;font-weight:700;padding:11px 8px;min-height:46px}
+.auth-tab+.auth-tab{border-left:1px solid var(--rule)}
+.auth-tab.on{background:var(--ai);color:var(--ai-text)}
+.auth-tab:not(.on):hover{background:var(--hover);color:var(--ink)}
+.form-error{border:1px solid var(--shu);background:var(--shu-soft);color:var(--shu);border-radius:4px;padding:10px 12px;font-size:14px;font-weight:700;line-height:1.6}
+.form-error[hidden]{display:none}
+.field-note{font-size:12px;color:var(--sub);margin:6px 0 0;line-height:1.6}
+.logged-in-text{font-size:15px;line-height:1.7;margin:0}
 .dlg .av.big{width:64px;height:64px;font-size:26px;border-radius:50%}
 .profile-row{display:flex;align-items:center;gap:12px}
 label.anon-row{display:flex;align-items:center;justify-content:flex-start;gap:10px;border:1px solid var(--rule);border-radius:4px;padding:12px;cursor:pointer;margin-bottom:0}
@@ -332,22 +345,35 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 
 <dialog id="accountDlg">
 <div class="dlg">
-<h2>ログイン</h2>
-<div id="accountLoggedOut">
+<h2 id="accountTitle">ログイン</h2>
+<div id="accountLoggedOut" class="pane">
+<div class="auth-tabs" role="tablist" aria-label="ログインと新規登録の切替">
+<button type="button" class="auth-tab on" id="accountTabLogin" role="tab" aria-selected="true">ログイン</button>
+<button type="button" class="auth-tab" id="accountTabRegister" role="tab" aria-selected="false">新規登録</button>
+</div>
+<p class="hint" id="accountHint">登録済みのログインIDとパスワードでログインします。別の端末でも同じ垢として使えます。ログインは任意で、しなくても匿名で投稿できます。</p>
+<div class="form-error" id="accountError" role="alert" hidden></div>
 <div>
 <label for="accountId">ログインID</label>
-<input id="accountId" autocomplete="username" maxlength="20" placeholder="英数字と_で3〜20字">
+<input id="accountId" autocomplete="username" maxlength="20" placeholder="例: doldo">
+<p class="field-note">英数字と_で3〜20字です。</p>
 </div>
 <div>
 <label for="accountPw">パスワード</label>
-<input id="accountPw" type="password" autocomplete="current-password" placeholder="8字以上">
-<p class="hint">新規登録すると、今のプロフィール・投稿・コメントがアカウントに紐付きます。別の端末でも同じ垢として使えます。</p>
+<input id="accountPw" type="password" autocomplete="current-password" placeholder="パスワードを入力">
+<p class="field-note">8字以上です。</p>
 </div>
-<div class="foot"><button class="btn ghost small" id="accountClose1">閉じる</button><button type="button" class="btn ghost small" id="accountRegisterBtn">新規登録</button><button type="button" class="btn small" id="accountLoginBtn">ログイン</button></div>
+<div id="accountPw2Wrap" hidden>
+<label for="accountPw2">パスワード（再入力）</label>
+<input id="accountPw2" type="password" autocomplete="new-password" placeholder="もう一度入力">
+<p class="field-note">登録時の打ち間違いを防ぐため、同じパスワードをもう一度入力してください。</p>
 </div>
-<div id="accountLoggedIn" hidden>
-<p class="hint">ログインID <b id="accountIdShow"></b> でログイン中です。</p>
-<div class="foot"><button class="btn ghost small" id="accountClose2">閉じる</button><button type="button" class="btn small" id="accountLogoutBtn">ログアウト</button></div>
+<div class="foot"><button type="button" class="btn ghost small" id="accountClose1">閉じる</button><button type="button" class="btn small" id="accountSubmitBtn">ログインする</button></div>
+</div>
+<div id="accountLoggedIn" class="pane" hidden>
+<p class="logged-in-text">ログインID <b id="accountIdShow"></b> でログイン中です。</p>
+<p class="hint">別の端末でも同じIDとパスワードでログインできます。ログアウトしても投稿は消えません。</p>
+<div class="foot"><button type="button" class="btn ghost small" id="accountClose2">閉じる</button><button type="button" class="btn small" id="accountLogoutBtn">ログアウト</button></div>
 </div>
 </div>
 </dialog>
@@ -355,14 +381,15 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <dialog id="adminDlg">
 <div class="dlg">
 <h2>管理者ログイン</h2>
-<div id="adminLoggedOut">
+<div id="adminLoggedOut" class="pane">
 <div>
 <label for="adminPw">管理者パスワード</label>
 <input id="adminPw" type="password" autocomplete="current-password" placeholder="管理者パスワード">
 </div>
+<div class="form-error" id="adminError" role="alert" hidden></div>
 <div class="foot"><button class="btn ghost small" id="adminClose1">閉じる</button><button type="button" class="btn small" id="adminLoginBtn">ログイン</button></div>
 </div>
-<div id="adminLoggedIn" hidden>
+<div id="adminLoggedIn" class="pane" hidden>
 <p class="hint"><span class="admin-badge">管理者</span> 管理者としてログイン中です。全ての投稿とコメントを削除できます。</p>
 <div class="foot"><button class="btn ghost small" id="adminClose2">閉じる</button><button type="button" class="btn small" id="adminLogoutBtn">ログアウト</button></div>
 </div>
@@ -953,12 +980,39 @@ function clearProfileCache(){
   localStorage.removeItem('name');localStorage.removeItem('avatar');localStorage.removeItem('bio');
   localStorage.setItem('anonMode','0');$('#anonMode').checked=false;S.anonSynced=false;
 }
-async function accountAuth(action){
+let accountMode='login';
+function showAccountError(msg){
+  const e=$('#accountError');
+  if(e){e.textContent=msg||'';e.hidden=!msg}
+}
+function setAccountMode(mode){
+  accountMode=mode==='register'?'register':'login';
+  const reg=accountMode==='register';
+  const tl=$('#accountTabLogin'),tr=$('#accountTabRegister');
+  if(tl){tl.classList.toggle('on',!reg);tl.setAttribute('aria-selected',String(!reg))}
+  if(tr){tr.classList.toggle('on',reg);tr.setAttribute('aria-selected',String(reg))}
+  const w=$('#accountPw2Wrap');if(w)w.hidden=!reg;
+  const t=$('#accountTitle');if(t)t.textContent=reg?'新規登録':'ログイン';
+  const h=$('#accountHint');
+  if(h)h.textContent=reg?'新規登録すると、今のプロフィール・投稿・コメントがアカウントに紐付きます。別の端末でも同じ垢として使えます。ログインは任意で、しなくても匿名で投稿できます。':'登録済みのログインIDとパスワードでログインします。別の端末でも同じ垢として使えます。ログインは任意で、しなくても匿名で投稿できます。';
+  const pw=$('#accountPw');if(pw)pw.autocomplete=reg?'new-password':'current-password';
+  const btn=$('#accountSubmitBtn');if(btn)btn.textContent=reg?'登録する':'ログインする';
+  showAccountError('');
+}
+async function accountAuth(){
+  const reg=accountMode==='register';
+  const action=reg?'account_register':'account_login';
   const id=$('#accountId').value.trim().toLowerCase();
   const pw=$('#accountPw').value;
-  if(!/^[a-z0-9_]{3,20}$/.test(id)){toast('ログインIDは英数字と_で3〜20字です');return}
-  if(pw.length<8){toast('パスワードは8字以上です');return}
-  const btn=action==='account_register'?$('#accountRegisterBtn'):$('#accountLoginBtn');
+  showAccountError('');
+  if(!/^[a-z0-9_]{3,20}$/.test(id)){showAccountError('ログインIDは英数字と_で3〜20字です');$('#accountId').focus();return}
+  if(pw.length<8){showAccountError('パスワードは8字以上です');$('#accountPw').focus();return}
+  if(reg){
+    const pw2=$('#accountPw2').value;
+    if(!pw2){showAccountError('パスワード（再入力）を入力してください');$('#accountPw2').focus();return}
+    if(pw!==pw2){showAccountError('パスワード（再入力）が一致しません');$('#accountPw2').focus();$('#accountPw2').select();return}
+  }
+  const btn=$('#accountSubmitBtn');
   btn.disabled=true;
   try{
     const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,login_id:id,password:pw,key:key()})});
@@ -966,24 +1020,30 @@ async function accountAuth(action){
     if(r.ok&&data.token){
       localStorage.setItem('accountToken',data.token);
       localStorage.setItem('accountId',data.login_id||id);
-      $('#accountPw').value='';
+      $('#accountPw').value='';$('#accountPw2').value='';
+      showAccountError('');
       clearProfileCache();
       paintAccount();
       $('#accountDlg').close();
-      toast(action==='account_register'?'登録してログインしました':'ログインしました');
+      toast(reg?'登録してログインしました':'ログインしました');
       load();
     }else{
-      toast(data.message||(action==='account_register'?'登録に失敗しました':'ログインに失敗しました'));
+      showAccountError(data.message||(reg?'登録に失敗しました':'ログインに失敗しました'));
     }
-  }catch(e){toast('通信に失敗しました')}
+  }catch(e){showAccountError('通信に失敗しました。もう一度試してください')}
   btn.disabled=false;
 }
-$('#menuAccountBtn').onclick=()=>{closeMenu();paintAccount();$('#accountDlg').showModal();if(!accountToken())setTimeout(()=>$('#accountId').focus(),50)};
+$('#menuAccountBtn').onclick=()=>{closeMenu();paintAccount();setAccountMode('login');$('#accountDlg').showModal();if(!accountToken())setTimeout(()=>$('#accountId').focus(),50)};
 $('#accountClose1').onclick=()=>$('#accountDlg').close();
 $('#accountClose2').onclick=()=>$('#accountDlg').close();
-$('#accountLoginBtn').onclick=()=>accountAuth('account_login');
-$('#accountRegisterBtn').onclick=()=>accountAuth('account_register');
-$('#accountPw').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();accountAuth('account_login')}});
+$('#accountTabLogin').onclick=()=>setAccountMode('login');
+$('#accountTabRegister').onclick=()=>setAccountMode('register');
+$('#accountSubmitBtn').onclick=()=>accountAuth();
+for(const sel of ['#accountId','#accountPw','#accountPw2']){
+  const el=$(sel);
+  el.addEventListener('input',()=>showAccountError(''));
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();accountAuth()}});
+}
 $('#accountLogoutBtn').onclick=async()=>{
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'account_logout',account_token:accountToken()})})}catch(e){}
   localStorage.removeItem('accountToken');localStorage.removeItem('accountId');
@@ -1012,15 +1072,15 @@ function paintAdmin(){
 }
 $('#adminLoginBtn').onclick=async()=>{
   const pw=$('#adminPw').value;
-  if(!pw){toast('パスワードを入力してください');return}
+  const ae=$('#adminError');if(ae){ae.textContent='';ae.hidden=true}
+  if(!pw){if(ae){ae.textContent='パスワードを入力してください';ae.hidden=false}return}
   const btn=$('#adminLoginBtn');btn.disabled=true;
   try{
     const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'admin_login',password:pw})});
     const data=await r.json().catch(()=>({}));
     if(r.ok&&data.token){localStorage.setItem('adminToken',data.token);$('#adminPw').value='';S.admin=true;paintAdmin();toast('管理者としてログインしました');$('#adminDlg').close();load()}
-    else if(r.status===429)toast('失敗が続いたため一時的にロックされています');
-    else toast('パスワードが違います');
-  }catch(e){toast('ログインに失敗しました')}
+    else{const m=r.status===429?'失敗が続いたため一時的にロックされています':'パスワードが違います';if(ae){ae.textContent=m;ae.hidden=false}else toast(m)}
+  }catch(e){if(ae){ae.textContent='通信に失敗しました。もう一度試してください';ae.hidden=false}else toast('ログインに失敗しました')}
   btn.disabled=false;
 };
 $('#adminLogoutBtn').onclick=async()=>{
