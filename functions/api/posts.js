@@ -305,6 +305,25 @@ export async function onRequestGet({request,env}){
     return new Response('not found',{status:404});
   }
   await ensure(db);
+  if(url.searchParams.has('mention_search')){
+    const q=String(url.searchParams.get('mention_search')||'').trim().slice(0,20);
+    if(!q||/[@\s]/.test(q))return json({ok:true,users:[]});
+    const rawIp=request.headers.get('cf-connecting-ip')||String(request.headers.get('x-forwarded-for')||'').split(',')[0].trim()||'unknown';
+    const ipHash=(await hash(rawIp)).slice(0,24);
+    const hit=await checkRate(db,[{bucket:'mention_search:ip:'+ipHash,limit:120,windowMs:60*1000,label:'メンション候補の検索'}]);
+    if(hit)return rateError(hit);
+    const escLike=v=>v.replace(/[\\%_]/g,c=>'\\'+c);
+    const ql=q.toLowerCase();
+    const prefix=escLike(ql)+'%';
+    const contains='%'+escLike(ql)+'%';
+    const nameContains='%'+escLike(q)+'%';
+    const rows=(await db.prepare("select a.login_id as login_id,a.display_id as display_id,a.owner as owner,p.name as name,p.avatar as avatar,p.bio as bio from accounts a left join profiles p on p.owner=a.owner where coalesce(p.anon,0)=0 and (a.login_id like ? escape '\\' or lower(coalesce(a.display_id,'')) like ? escape '\\' or coalesce(p.name,'') like ? escape '\\') order by case when a.login_id like ? escape '\\' then 0 when lower(coalesce(a.display_id,'')) like ? escape '\\' then 1 else 2 end, a.login_id limit 8").bind(contains,contains,nameContains,prefix,prefix).all()).results;
+    const users=[];
+    for(const r of rows){
+      users.push({id:r.display_id||r.login_id,login_id:r.login_id,name:r.name||'匿名',avatar:r.avatar?'/api/posts?avatar='+(await avatarToken(r.owner,r.avatar)):'',bio:String(r.bio||'').slice(0,60)});
+    }
+    return json({ok:true,users});
+  }
   const k=request.headers.get('x-owner-key')||'';
   let me=k.length>=16?await hash(k):'';
   const account=await accountFromToken(db,request.headers.get('x-account-token')||'');
