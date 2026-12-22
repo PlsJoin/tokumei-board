@@ -129,6 +129,12 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .form-error[hidden]{display:none}
 .field-note{font-size:12px;color:var(--sub);margin:6px 0 0;line-height:1.6}
 .logged-in-text{font-size:15px;line-height:1.7;margin:0}
+.transition-pane{align-items:center;text-align:center;padding:28px 0 20px}
+.transition-pane[hidden]{display:none}
+.spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--rule);border-top-color:var(--ink);animation:spin .8s linear infinite}
+.transition-text{font-size:16px;font-weight:700;margin:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}}
 .dlg .av.big{width:64px;height:64px;font-size:26px;border-radius:50%}
 .profile-row{display:flex;align-items:center;gap:12px}
 label.anon-row{display:flex;align-items:center;justify-content:flex-start;gap:10px;border:1px solid var(--rule);border-radius:4px;padding:12px;cursor:pointer;margin-bottom:0}
@@ -374,6 +380,10 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <p class="logged-in-text">ログインID <b id="accountIdShow"></b> でログイン中です。</p>
 <p class="hint">別の端末でも同じIDとパスワードでログインできます。ログアウトしても投稿は消えません。</p>
 <div class="foot"><button type="button" class="btn ghost small" id="accountClose2">閉じる</button><button type="button" class="btn small" id="accountLogoutBtn">ログアウト</button></div>
+</div>
+<div id="accountTransition" class="pane transition-pane" role="status" aria-live="polite" aria-label="画面遷移中" hidden>
+<div class="spinner" aria-hidden="true"></div>
+<p class="transition-text">画面遷移中</p>
 </div>
 </div>
 </dialog>
@@ -969,8 +979,8 @@ $('#dlgSave').onclick=async()=>{
 function paintAccount(){
   const inn=!!accountToken();
   const a=$('#accountLoggedOut'),b=$('#accountLoggedIn');
-  if(a)a.hidden=inn;
-  if(b)b.hidden=!inn;
+  if(a)a.hidden=inn||accountTransitioning;
+  if(b)b.hidden=!inn||accountTransitioning;
   const show=$('#accountIdShow');
   if(show)show.textContent=accountId();
   const lb=$('#menuAccountLabel');
@@ -981,11 +991,34 @@ function clearProfileCache(){
   localStorage.setItem('anonMode','0');$('#anonMode').checked=false;S.anonSynced=false;
 }
 let accountMode='login';
+let accountTransitioning=false;
+function setAccountControlsDisabled(disabled){
+  for(const sel of ['#accountTabLogin','#accountTabRegister','#accountId','#accountPw','#accountPw2','#accountClose1','#accountClose2','#accountSubmitBtn','#accountLogoutBtn']){
+    const el=$(sel);if(el)el.disabled=disabled;
+  }
+}
+function showAccountTransition(){
+  accountTransitioning=true;
+  setAccountControlsDisabled(true);
+  const out=$('#accountLoggedOut'),inn=$('#accountLoggedIn'),tr=$('#accountTransition');
+  if(out)out.hidden=true;
+  if(inn)inn.hidden=true;
+  if(tr)tr.hidden=false;
+  const dlg=$('#accountDlg');if(dlg)dlg.setAttribute('aria-busy','true');
+}
+function hideAccountTransition(){
+  accountTransitioning=false;
+  setAccountControlsDisabled(false);
+  const tr=$('#accountTransition');if(tr)tr.hidden=true;
+  const dlg=$('#accountDlg');if(dlg)dlg.removeAttribute('aria-busy');
+  paintAccount();
+}
 function showAccountError(msg){
   const e=$('#accountError');
   if(e){e.textContent=msg||'';e.hidden=!msg}
 }
 function setAccountMode(mode){
+  if(accountTransitioning)return;
   accountMode=mode==='register'?'register':'login';
   const reg=accountMode==='register';
   const tl=$('#accountTabLogin'),tr=$('#accountTabRegister');
@@ -1000,6 +1033,7 @@ function setAccountMode(mode){
   showAccountError('');
 }
 async function accountAuth(){
+  if(accountTransitioning)return;
   const reg=accountMode==='register';
   const action=reg?'account_register':'account_login';
   const id=$('#accountId').value.trim().toLowerCase();
@@ -1023,19 +1057,28 @@ async function accountAuth(){
       $('#accountPw').value='';$('#accountPw2').value='';
       showAccountError('');
       clearProfileCache();
-      paintAccount();
+      showAccountTransition();
+      await Promise.all([
+        new Promise(resolve=>setTimeout(resolve,2000)),
+        load()
+      ]);
+      hideAccountTransition();
       $('#accountDlg').close();
       toast(reg?'登録してログインしました':'ログインしました');
-      load();
+      return;
     }else{
       showAccountError(data.message||(reg?'登録に失敗しました':'ログインに失敗しました'));
     }
-  }catch(e){showAccountError('通信に失敗しました。もう一度試してください')}
+  }catch(e){
+    if(accountTransitioning)hideAccountTransition();
+    showAccountError('通信に失敗しました。もう一度試してください');
+  }
   btn.disabled=false;
 }
 $('#menuAccountBtn').onclick=()=>{closeMenu();paintAccount();setAccountMode('login');$('#accountDlg').showModal();if(!accountToken())setTimeout(()=>$('#accountId').focus(),50)};
-$('#accountClose1').onclick=()=>$('#accountDlg').close();
-$('#accountClose2').onclick=()=>$('#accountDlg').close();
+$('#accountDlg').addEventListener('cancel',e=>{if(accountTransitioning)e.preventDefault()});
+$('#accountClose1').onclick=()=>{if(!accountTransitioning)$('#accountDlg').close()};
+$('#accountClose2').onclick=()=>{if(!accountTransitioning)$('#accountDlg').close()};
 $('#accountTabLogin').onclick=()=>setAccountMode('login');
 $('#accountTabRegister').onclick=()=>setAccountMode('register');
 $('#accountSubmitBtn').onclick=()=>accountAuth();
@@ -1045,6 +1088,7 @@ for(const sel of ['#accountId','#accountPw','#accountPw2']){
   el.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();accountAuth()}});
 }
 $('#accountLogoutBtn').onclick=async()=>{
+  if(accountTransitioning)return;
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'account_logout',account_token:accountToken()})})}catch(e){}
   localStorage.removeItem('accountToken');localStorage.removeItem('accountId');
   const k=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
