@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ログイン | 匿名掲示板</title>
+<style>
+:root{--paper:#ffffff;--panel:#ffffff;--ink:#111111;--sub:#666666;--rule:#e0e0e0;--ai:#007aff;--ai-text:#ffffff;--hover:#f7f7f8;--shu:#c62828;--shu-soft:#fdecea}
+@media (prefers-color-scheme:dark){:root{--paper:#111111;--panel:#1a1a1a;--ink:#eeeeee;--sub:#999999;--rule:#333333;--ai:#0a84ff;--hover:#1d1d1f;--shu:#ff6b60;--shu-soft:#3a1d1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;line-height:1.6}
+main{width:100%;max-width:680px;margin:0 auto;min-height:100svh;border-left:1px solid var(--rule);border-right:1px solid var(--rule)}
+@media (max-width:700px){main{border:none}}
+header{display:flex;align-items:center;height:56px;padding:0 16px;border-bottom:1px solid var(--rule)}
+header a{color:var(--ink);text-decoration:none;font-size:18px;font-weight:700}
+.wrap{padding:28px 20px 40px;max-width:440px;margin:0 auto}
+h1{font-size:22px;margin:0 0 8px}
+.hint{font-size:13px;color:var(--sub);margin:0 0 20px;line-height:1.7}
+form{display:flex;flex-direction:column;gap:16px}
+label{font-size:13px;color:var(--sub);display:block;margin-bottom:6px}
+input{width:100%;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;padding:10px 12px}
+input:focus{outline:none;border-color:var(--sub)}
+input:disabled{opacity:.55}
+.field-note{font-size:12px;color:var(--sub);margin:6px 0 0;line-height:1.6}
+.form-error{border:1px solid var(--shu);background:var(--shu-soft);color:var(--shu);border-radius:4px;padding:10px 12px;font-size:14px;font-weight:700;line-height:1.6}
+.form-error[hidden]{display:none}
+.btn{border:1px solid var(--ai);background:var(--ai);color:var(--ai-text);border-radius:4px;padding:10px 22px;font-size:15px;font-weight:700;min-height:48px;width:100%;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:default;filter:none}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--sub)}
+.alt{margin-top:28px;padding-top:20px;border-top:1px solid var(--rule);display:flex;flex-direction:column;gap:12px}
+.alt p{margin:0;font-size:13px;color:var(--sub);text-align:center}
+.alt a{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.alt a.disabled{opacity:.45;pointer-events:none}
+.back{display:inline-block;margin-top:20px;color:var(--sub);font-size:14px}
+.transition{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;padding:64px 0}
+.transition[hidden]{display:none}
+.spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--rule);border-top-color:var(--ink);animation:spin .8s linear infinite}
+.transition p{font-size:16px;font-weight:700;margin:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+.logged-in{border:1px solid var(--rule);border-radius:4px;padding:16px;font-size:15px;line-height:1.7}
+.logged-in[hidden],#loginForm[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<header><a href="index.html">匿名掲示板</a></header>
+<div class="wrap">
+<div id="loginMain">
+<h1>ログイン</h1>
+<p class="hint">登録済みのログインIDとパスワードでログインします。別の端末でも同じ垢として使えます。ログインは任意で、しなくても匿名で投稿できます。</p>
+<div class="logged-in" id="loggedInBox" hidden></div>
+<form id="loginForm" novalidate>
+<div class="form-error" id="error" role="alert" hidden></div>
+<div>
+<label for="loginId">ログインID</label>
+<input id="loginId" autocomplete="username" maxlength="20" placeholder="例: doldo">
+<p class="field-note">英数字と_で3〜20字です。</p>
+</div>
+<div>
+<label for="password">パスワード</label>
+<input id="password" type="password" autocomplete="current-password" placeholder="パスワードを入力">
+<p class="field-note">8字以上です。</p>
+</div>
+<button type="submit" class="btn" id="submitBtn">ログインする</button>
+</form>
+<div class="alt">
+<p>アカウントを持っていない場合</p>
+<a class="btn ghost" id="toRegister" href="register.html">新規登録画面へ行く</a>
+</div>
+<a class="back" id="toBoard" href="index.html">掲示板へ戻る</a>
+</div>
+<div class="transition" id="transition" role="status" aria-live="polite" aria-label="画面遷移中" hidden>
+<div class="spinner" aria-hidden="true"></div>
+<p>画面遷移中</p>
+</div>
+</div>
+</main>
+<script>
+const API='/api/posts';
+const $=s=>document.querySelector(s);
+let busy=false;
+function ownerKey(){
+  let k=localStorage.getItem('ownerKey');
+  if(!k||k.length<16){
+    k=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    localStorage.setItem('ownerKey',k);
+  }
+  return k;
+}
+function showError(msg){
+  const e=$('#error');
+  e.textContent=msg||'';
+  e.hidden=!msg;
+}
+function setDisabled(disabled){
+  for(const el of document.querySelectorAll('#loginForm input,#loginForm button'))el.disabled=disabled;
+  for(const el of document.querySelectorAll('#toRegister,#toBoard')){
+    el.classList.toggle('disabled',disabled);
+    el.setAttribute('aria-disabled',String(disabled));
+    if(disabled)el.setAttribute('tabindex','-1');else el.removeAttribute('tabindex');
+  }
+}
+if(localStorage.getItem('accountToken')){
+  const box=$('#loggedInBox');
+  box.textContent='ログインID '+(localStorage.getItem('accountId')||'')+' でログイン中です。別のアカウントを使う場合は、掲示板でログアウトしてからログインしてください。';
+  box.hidden=false;
+  $('#loginForm').hidden=true;
+}
+for(const sel of ['#loginId','#password']){
+  $(sel).addEventListener('input',()=>showError(''));
+}
+$('#loginForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(busy)return;
+  const id=$('#loginId').value.trim().toLowerCase();
+  const pw=$('#password').value;
+  showError('');
+  if(!/^[a-z0-9_]{3,20}$/.test(id)){showError('ログインIDは英数字と_で3〜20字です');$('#loginId').focus();return}
+  if(pw.length<8){showError('パスワードは8字以上です');$('#password').focus();return}
+  busy=true;
+  setDisabled(true);
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'account_login',login_id:id,password:pw,key:ownerKey()})});
+    const data=await r.json().catch(()=>({}));
+    if(r.ok&&data.token){
+      localStorage.setItem('accountToken',data.token);
+      localStorage.setItem('accountId',data.login_id||id);
+      $('#password').value='';
+      localStorage.removeItem('name');
+      localStorage.removeItem('avatar');
+      localStorage.removeItem('bio');
+      localStorage.setItem('anonMode','0');
+      $('#loginMain').hidden=true;
+      $('#transition').hidden=false;
+      await Promise.all([
+        new Promise(resolve=>setTimeout(resolve,2000)),
+        fetch(API,{headers:{'x-owner-key':ownerKey(),'x-admin-token':localStorage.getItem('adminToken')||'','x-account-token':data.token}}).catch(()=>null)
+      ]);
+      location.replace('index.html');
+      return;
+    }
+    showError(data.message||'ログインに失敗しました');
+  }catch(err){
+    showError('通信に失敗しました。もう一度試してください');
+  }
+  busy=false;
+  setDisabled(false);
+});
+</script>
+</body>
+</html>
