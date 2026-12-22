@@ -9,6 +9,7 @@
 :root{color-scheme:light;--desk:#ffffff;--paper:#ffffff;--panel:#ffffff;--ink:#111111;--sub:#666666;--rule:#e0e0e0;--ai:#007aff;--ai-text:#ffffff;--ai-soft:#f2f2f2;--shu:#c62828;--shu-soft:#fdecea;--hover:#f7f7f8;--bar:#f2f2f2;--switch-off:#e9e9ea}
 :root[data-theme="dark"]{color-scheme:dark;--desk:#000000;--paper:#111111;--panel:#1a1a1a;--ink:#eeeeee;--sub:#999999;--rule:#333333;--ai:#0a84ff;--ai-text:#ffffff;--ai-soft:#222222;--shu:#ff6b60;--shu-soft:#3a1d1a;--hover:#1d1d1f;--bar:#222222;--switch-off:#39393d}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
 html,body{overflow-x:clip;overscroll-behavior-y:none}
 body{margin:0;background:var(--desk);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;line-height:1.6}
@@ -1070,7 +1071,7 @@ let logTimer=0;
 function logSearchSoon(){clearTimeout(logTimer);logTimer=setTimeout(()=>loadLogs(false),300)}
 function paintLogFilter(){const on=!!(logTypes||$('#logFrom').value||$('#logTo').value);$('#logFilterMark').hidden=!on;$('#logFilterBtn').classList.toggle('active',on)}
 function setLogFilterOpen(open){$('#logFilter').hidden=!open;$('#logFilterBtn').setAttribute('aria-expanded',String(open));$('#logFilterBtn').classList.toggle('open',open)}
-function openLog(){$('#logDlg').hidden=false;document.body.classList.add('log-open');document.body.style.overflow='hidden';setLogFilterOpen(false);paintLogFilter();loadLogs(false)}
+function openLog(){if(!(adminToken()&&S.admin)){paintAdmin();toast('管理者ログインが必要です');return}$('#logDlg').hidden=false;document.body.classList.add('log-open');document.body.style.overflow='hidden';setLogFilterOpen(false);paintLogFilter();loadLogs(false)}
 function closeLog(){$('#logDlg').hidden=true;document.body.classList.remove('log-open');document.body.style.overflow=''}
 $('#menuLogBtn').onclick=()=>{closeMenu();openLog()};
 $('#logClose').onclick=closeLog;
