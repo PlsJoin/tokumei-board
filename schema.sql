@@ -81,7 +81,8 @@ create table if not exists accounts (
   pw_hash text not null,
   iterations integer not null,
   created_at text,
-  is_admin integer default 0
+  is_admin integer default 0,
+  display_id text
 );
 
 create table if not exists account_sessions (

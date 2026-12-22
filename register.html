@@ -64,7 +64,7 @@ input:disabled{opacity:.55}
 <div>
 <label for="loginId">ログインID（自分で決めます）</label>
 <input id="loginId" autocomplete="username" maxlength="20" placeholder="例: taro_123">
-<p class="field-note">好きなIDを自分で決めてください。英数字と_で3〜20字です。大文字は小文字に直して登録します。すでに使われているIDは登録できません。</p>
+<p class="field-note">好きなIDを自分で決めてください。英数字と_で3〜20字です。表示は入力した大文字・小文字のまま出ます。ログイン時は大文字・小文字を区別しません。すでに使われているIDは登録できません。</p>
 </div>
 <div>
 <label for="password">パスワード</label>
@@ -143,6 +143,7 @@ $('#registerForm').addEventListener('submit',async e=>{
     if(r.ok&&data.token){
       localStorage.setItem('accountToken',data.token);
       localStorage.setItem('accountId',data.login_id||id);
+      localStorage.setItem('accountDisplayId',data.display_id||data.login_id||id);
       $('#password').value='';
       $('#password2').value='';
       localStorage.removeItem('name');

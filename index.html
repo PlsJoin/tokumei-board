@@ -62,6 +62,11 @@ img.av{object-fit:cover;background:var(--hover)}
 .head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .head b{font-size:15px;font-weight:700}
 .head .t{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.head .uid,.uid{font-size:13px;color:var(--sub);font-weight:600}
+.mention{border:none;background:transparent;padding:0;font:inherit;color:var(--ai);font-weight:700;cursor:pointer}
+.mention:hover{text-decoration:underline}
+.me-id{font-size:13px;color:var(--sub);font-weight:600;margin-top:1px}
+.user-id{font-size:14px;color:var(--sub);font-weight:600;margin-top:2px}
 .own{margin-left:auto;display:flex;gap:2px}
 .own button{border:none;background:transparent;color:var(--sub);font-size:13px;font-weight:600;padding:6px 8px;border-radius:4px;min-height:32px}
 .own button:hover{background:var(--hover);color:var(--ink)}
@@ -273,7 +278,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 <aside class="sidebar" id="menu" aria-hidden="true">
 <div class="side-head"><span class="t">メニュー</span><button type="button" class="side-close" id="menuClose" aria-label="メニューを閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div class="side-body">
-<div class="menu-profile"><span class="av" id="meAv"></span><div class="who"><span class="n" id="meName"></span><div class="me-bio" id="meBio" hidden></div></div></div>
+<div class="menu-profile"><span class="av" id="meAv"></span><div class="who"><span class="n" id="meName"></span><div class="me-id" id="meId" hidden></div><div class="me-bio" id="meBio" hidden></div></div></div>
 <button type="button" class="menu-item" id="profileBtn" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>プロフィール編集</button>
 <button type="button" class="menu-item" id="codeBtn" hidden><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 4l3 3M14 7l3 3"/></svg>引き継ぎコード</button>
 <label class="anon-row" id="anonRow" hidden><input type="checkbox" id="anonMode" role="switch"><span class="switch" aria-hidden="true"></span><span class="txt"><span class="t">匿名モード</span><br><span class="d">オンの間は「匿名」で表示されます。</span></span></label>
@@ -375,7 +380,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 
 <dialog id="userDlg">
 <div class="dlg">
-<div class="profile-row"><span class="av big" id="userAv"></span><h2 id="userName"></h2></div>
+<div class="profile-row"><span class="av big" id="userAv"></span><div><h2 id="userName"></h2><div class="user-id" id="userId" hidden></div></div></div>
 <div class="user-bio" id="userBio"></div>
 <div class="foot"><button class="btn ghost small" id="userClose">閉じる</button></div>
 </div>
@@ -418,7 +423,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 
 <script>
 const API='/api/posts';
-const S={admin:false,meAdmin:false,posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null,comments:{},commentsMeta:{}};
+const S={admin:false,meAdmin:false,posts:[],open:new Set(),openCm:new Set(),drafts:{},rdrafts:{},editing:null,image:'',busy:false,avatarDraft:null,comments:{},commentsMeta:{},mentions:{}};
 const $=s=>document.querySelector(s);
 const list=$('#list');
 
@@ -444,17 +449,38 @@ function trimUrl(url){
   }
   return url.slice(0,end);
 }
+function mentionHtml(seg){
+  const re=/(?<![A-Za-z0-9_@.])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])/g;
+  let out='',last=0;
+  for(const m of seg.matchAll(re)){
+    const u=S.mentions[m[1].toLowerCase()];
+    if(!u)continue;
+    out+=esc(seg.slice(last,m.index));
+    out+='<button type="button" class="mention" data-mention="'+esc(m[1].toLowerCase())+'">@'+esc(u.id)+'</button>';
+    last=m.index+m[0].length;
+  }
+  return out+esc(seg.slice(last));
+}
 function richText(s){
   const text=String(s==null?'':s);
   const re=/https?:\/\/[A-Za-z0-9\[][A-Za-z0-9\-._~:/?#\[\]@!$&()*+,;=%]*/gi;
   let out='',last=0;
   for(const m of text.matchAll(re)){
     const url=trimUrl(m[0]);
-    out+=esc(text.slice(last,m.index));
+    out+=mentionHtml(text.slice(last,m.index));
     out+='<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+'</a>';
     last=m.index+url.length;
   }
-  return out+esc(text.slice(last));
+  return out+mentionHtml(text.slice(last));
+}
+function uidHtml(id){return id?'<span class="uid">@'+esc(id)+'</span>':''}
+function openUserProfile(who){
+  paintAvatarEl($('#userAv'),who.name,who.anon?'':who.avatar);
+  $('#userName').textContent=who.name;
+  const uid=who.author_id||who.id||'';
+  const ue=$('#userId');ue.textContent=uid?'@'+uid:'';ue.hidden=!uid;
+  $('#userBio').innerHTML=richText(who.anon?'':(who.bio||''));
+  if(!$('#userDlg').open)$('#userDlg').showModal();
 }
 
 function fmtTime(v){
@@ -481,6 +507,7 @@ function getName(){return (localStorage.getItem('name')||'').trim()||'匿名'}
 function adminToken(){return localStorage.getItem('adminToken')||''}
 function accountToken(){return localStorage.getItem('accountToken')||''}
 function accountId(){return localStorage.getItem('accountId')||''}
+function accountDisplayId(){return localStorage.getItem('accountDisplayId')||accountId()}
 function getAvatar(){return localStorage.getItem('avatar')||''}
 function getBio(){return localStorage.getItem('bio')||''}
 function isAnon(){return !accountToken()||localStorage.getItem('anonMode')==='1'}
@@ -501,6 +528,7 @@ function paintMe(){
   const n=anon?'匿名':getName();
   const av=anon?'':getAvatar();
   $('#meName').textContent=n;
+  const mid=$('#meId');const showId=!anon&&accountToken()?accountDisplayId():'';mid.textContent=showId?'@'+showId:'';mid.hidden=!showId;
   const mb=$('#meBio');
   if(mb){const bio=anon?'':getBio();mb.innerHTML=richText(bio);mb.hidden=!bio}
   paintAvatarEl($('#meAv'),n,av);
@@ -537,7 +565,7 @@ async function load(){
     if(!r.ok){toast('読み込みに失敗しました');return}
     const data=await r.json();
     if(seq!==loadSeq)return;
-    if(Array.isArray(data)){S.posts=data;S.admin=false;S.meAdmin=false}else{S.posts=data.posts||[];S.admin=!!data.admin;S.meAdmin=!!data.me_admin}
+    if(Array.isArray(data)){S.posts=data;S.admin=false;S.meAdmin=false}else{S.posts=data.posts||[];S.admin=!!data.admin;S.meAdmin=!!data.me_admin;if(data.mentions)Object.assign(S.mentions,data.mentions)}
     if(!Array.isArray(data)&&data.me_profile){
       const mp=data.me_profile;
       if(mp.name&&mp.name!=='匿名')localStorage.setItem('name',mp.name);else localStorage.removeItem('name');
@@ -554,8 +582,8 @@ async function load(){
       send({action:'set_anon'}).then(()=>load());
     }
     if(!Array.isArray(data)){
-      if(data.me_account){localStorage.setItem('accountId',data.me_account)}
-      else if(accountToken()){localStorage.removeItem('accountToken');localStorage.removeItem('accountId')}
+      if(data.me_account){localStorage.setItem('accountId',data.me_account);if(data.me_account_display)localStorage.setItem('accountDisplayId',data.me_account_display)}
+      else if(accountToken()){localStorage.removeItem('accountToken');localStorage.removeItem('accountId');localStorage.removeItem('accountDisplayId')}
       paintAccount();
     }
     if(adminToken()&&!S.admin)localStorage.removeItem('adminToken');
@@ -570,7 +598,7 @@ async function loadComments(postId){
     const r=await fetch(API+'?comments='+postId,{headers:{'x-owner-key':key(),'x-admin-token':adminToken(),'x-account-token':accountToken()}});
     if(!r.ok)return;
     const data=await r.json();
-    S.comments[postId]=data.comments||[];
+    S.comments[postId]=data.comments||[];if(data.mentions)Object.assign(S.mentions,data.mentions);
     S.commentsMeta[postId]={total:data.total||0,truncated:!!data.truncated};
     const post=findPost(postId);
     if(post&&data.total!=null)post.comment_count=data.total;
@@ -583,7 +611,7 @@ function commentHtml(c,postId,depth){
   const n=countReplies(c);
   const open=S.openCm.has(c.id);
   const d=S.rdrafts[c.id]||'';
-  let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><button type="button" class="name-btn" data-act="profile" data-cid="'+c.id+'">'+esc(c.name)+'</button><span class="t">'+esc(fmtTime(c.created_at))+(c.edited?' 編集済み':'')+'</span>'+
+  let h='<div class="cm">'+avatar(c.name,true,c.avatar)+'<div class="main"><div class="head"><button type="button" class="name-btn" data-act="profile" data-cid="'+c.id+'">'+esc(c.name)+'</button>'+uidHtml(c.author_id)+'<span class="t">'+esc(fmtTime(c.created_at))+(c.edited?' 編集済み':'')+'</span>'+
     ((c.mine||S.admin)?'<span class="own"><button class="d" data-act="delcm" data-cid="'+c.id+'">削除</button></span>':'')+
     '</div><div class="body">'+richText(c.body)+'</div>'+
     '<button class="cm-toggle" data-act="togglecm" data-cid="'+c.id+'">返信 '+n+'件</button>';
@@ -614,7 +642,7 @@ function card(p){
     ?'<textarea class="edit-area" maxlength="500">'+esc(p.body)+'</textarea><div class="row"><button class="btn small" data-act="save">保存</button><button class="btn small ghost" data-act="cancel">キャンセル</button></div>'
     :(p.body?'<div class="body">'+richText(p.body)+'</div>':'');
   return '<article class="card" data-id="'+p.id+'">'+avatar(p.name,false,p.avatar)+'<div class="main">'+
-    '<div class="head"><button type="button" class="name-btn" data-act="profile">'+esc(p.name)+'</button><span class="t">'+esc(fmtTime(p.created_at))+(p.edited?' 編集済み':'')+'</span>'+own+'</div>'+
+    '<div class="head"><button type="button" class="name-btn" data-act="profile">'+esc(p.name)+'</button>'+uidHtml(p.author_id)+'<span class="t">'+esc(fmtTime(p.created_at))+(p.edited?' 編集済み':'')+'</span>'+own+'</div>'+
     body+
     ((p.image_url||p.image)?'<img class="pic" src="'+esc(p.image_url||p.image)+'" alt="添付画像" loading="lazy" decoding="async" data-act="zoom">':'')+
     '<div class="bar">'+
@@ -631,6 +659,12 @@ function render(){
 
 function findPost(id){return S.posts.find(p=>p.id===id)}
 
+document.addEventListener('click',e=>{
+  const m=e.target.closest('[data-mention]');
+  if(!m)return;
+  const u=S.mentions[m.dataset.mention];
+  if(u)openUserProfile(u);
+});
 list.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');
   if(!b)return;
@@ -644,12 +678,7 @@ list.addEventListener('click',async e=>{
       const findC=list=>{for(const c of list||[]){if(c.id===Number(b.dataset.cid))return c;const r=findC(c.replies);if(r)return r}return null};
       who=findC(S.comments[id]||[])||p;
     }
-    if(who){
-      paintAvatarEl($('#userAv'),who.name,who.anon?'':who.avatar);
-      $('#userName').textContent=who.name;
-      $('#userBio').innerHTML=richText(who.anon?'':(who.bio||''));
-      $('#userDlg').showModal();
-    }
+    if(who)openUserProfile(who);
     return;
   }
   if(act==='zoom'){
@@ -948,9 +977,9 @@ function paintAccount(){
   const b=$('#accountLoggedIn');
   if(b)b.hidden=!inn;
   const show=$('#accountIdShow');
-  if(show)show.textContent=accountId();
+  if(show)show.textContent='@'+accountDisplayId();
   const lb=$('#menuAccountLabel');
-  if(lb)lb.textContent=inn?'アカウント（'+accountId()+'）':'ログイン';
+  if(lb)lb.textContent=inn?'アカウント（@'+accountDisplayId()+'）':'ログイン';
   for(const id of ['profileBtn','codeBtn','anonRow']){const el=$('#'+id);if(el)el.hidden=!inn}
 }
 function clearProfileCache(){
@@ -965,7 +994,7 @@ $('#menuAccountBtn').onclick=()=>{
 $('#accountClose2').onclick=()=>$('#accountDlg').close();
 $('#accountLogoutBtn').onclick=async()=>{
   try{await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'account_logout',account_token:accountToken()})})}catch(e){}
-  localStorage.removeItem('accountToken');localStorage.removeItem('accountId');
+  localStorage.removeItem('accountToken');localStorage.removeItem('accountId');localStorage.removeItem('accountDisplayId');
   S.meAdmin=false;S.admin=!!adminToken();paintAdmin();
   const k=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
   localStorage.setItem('ownerKey',k);cachedKey=k;

@@ -135,6 +135,7 @@ $('#loginForm').addEventListener('submit',async e=>{
     if(r.ok&&data.token){
       localStorage.setItem('accountToken',data.token);
       localStorage.setItem('accountId',data.login_id||id);
+      localStorage.setItem('accountDisplayId',data.display_id||data.login_id||id);
       $('#password').value='';
       localStorage.removeItem('name');
       localStorage.removeItem('avatar');

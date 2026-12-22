@@ -91,6 +91,9 @@ async function ensure(db){
   await db.prepare("create table if not exists rate_events (bucket text not null, at integer not null)").run();
   await db.prepare("create table if not exists accounts (login_id text primary key, owner text not null, pw_salt text not null, pw_hash text not null, iterations integer not null, created_at text, is_admin integer default 0)").run();
   try{await db.prepare("alter table accounts add column is_admin integer default 0").run()}catch(e){}
+  try{await db.prepare("alter table accounts add column display_id text").run()}catch(e){}
+  try{await db.prepare("update accounts set display_id=login_id where display_id is null or display_id=''").run()}catch(e){}
+  try{await db.prepare("update accounts set display_id='Doldo' where login_id='doldo' and (display_id is null or display_id='' or display_id='doldo')").run()}catch(e){}
   try{await db.prepare("update accounts set is_admin=1 where login_id='doldo' and created_at<='2026-12-22 23:59'").run()}catch(e){}
   await db.prepare("create table if not exists account_sessions (token_hash text primary key, login_id text not null, expires_at integer not null)").run();
   await db.prepare("create index if not exists idx_rate_bucket_at on rate_events (bucket, at)").run();
@@ -193,7 +196,7 @@ async function accountFromToken(db,token){
   const t=String(token||'');
   if(t.length<32)return null;
   const th=await hash(t);
-  const row=await db.prepare('select a.login_id as login_id, a.owner as owner, a.is_admin as is_admin from account_sessions s join accounts a on a.login_id=s.login_id where s.token_hash=? and s.expires_at>?').bind(th,Date.now()).first();
+  const row=await db.prepare('select a.login_id as login_id, a.display_id as display_id, a.owner as owner, a.is_admin as is_admin from account_sessions s join accounts a on a.login_id=s.login_id where s.token_hash=? and s.expires_at>?').bind(th,Date.now()).first();
   return row||null;
 }
 async function createAccountSession(db,loginId){
@@ -212,21 +215,47 @@ async function loadProfiles(db,owners){
   }
   return profiles;
 }
-async function displayOf(r,profiles){
+async function loadAccountsByOwner(db,owners){
+  const map={};
+  const uniq=[...new Set(owners.filter(Boolean))];
+  if(uniq.length){
+    const rows=(await db.prepare('select login_id,display_id,owner from accounts where owner in ('+uniq.map(()=>'?').join(',')+')').bind(...uniq).all()).results;
+    for(const r of rows)map[r.owner]=r;
+  }
+  return map;
+}
+async function loadMentions(db,texts){
+  const ids=new Set();
+  for(const t of texts){
+    for(const m of String(t||'').matchAll(/(?<![A-Za-z0-9_@.])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])/g))ids.add(m[1].toLowerCase());
+  }
+  const out={};
+  if(!ids.size)return out;
+  const list=[...ids].slice(0,50);
+  const rows=(await db.prepare('select a.login_id as login_id,a.display_id as display_id,a.owner as owner,p.name as name,p.avatar as avatar,p.anon as anon,p.bio as bio from accounts a left join profiles p on p.owner=a.owner where a.login_id in ('+list.map(()=>'?').join(',')+')').bind(...list).all()).results;
+  for(const r of rows){
+    const anon=!!r.anon;
+    out[r.login_id]={id:r.display_id||r.login_id,name:anon?'匿名':(r.name||'匿名'),avatar:(!anon&&r.avatar)?'/api/posts?avatar='+(await avatarToken(r.owner,r.avatar)):'',bio:anon?'':(r.bio||''),anon};
+  }
+  return out;
+}
+async function displayOf(r,profiles,accounts){
   const prof=r.owner?profiles[r.owner]:null;
   if(prof){
     const anon=!!prof.anon;
-    return {name:anon?'匿名':(prof.name||r.name||'匿名'),avatar:anon?'':'/api/posts?avatar='+(await avatarToken(r.owner,prof.avatar||'')),hasAvatar:!anon&&!!prof.avatar,anon,bio:anon?'':(prof.bio||'')};
+    const acc=accounts?accounts[r.owner]:null;
+    return {name:anon?'匿名':(prof.name||r.name||'匿名'),author_id:anon||!acc?'':(acc.display_id||acc.login_id),avatar:anon?'':'/api/posts?avatar='+(await avatarToken(r.owner,prof.avatar||'')),hasAvatar:!anon&&!!prof.avatar,anon,bio:anon?'':(prof.bio||'')};
   }
   const anon=!!r.anon;
-  return {name:anon?'匿名':(r.name||'匿名'),avatar:anon?'':'/api/posts?avatar='+(await avatarToken(r.owner,r.avatar||'')),hasAvatar:!anon&&!!r.avatar,anon,bio:''};
+  const acc=accounts?accounts[r.owner]:null;
+  return {name:anon?'匿名':(r.name||'匿名'),author_id:anon||!acc?'':(acc.display_id||acc.login_id),avatar:anon?'':'/api/posts?avatar='+(await avatarToken(r.owner,r.avatar||'')),hasAvatar:!anon&&!!r.avatar,anon,bio:''};
 }
 function buildCommentTree(rows,dispMap,me){
   const nodes=new Map();
   for(const c of rows){
     const d=dispMap.get(c.id);
     nodes.set(c.id,{
-      id:c.id,parent_id:c.parent_id||null,name:d.name,body:c.body,
+      id:c.id,parent_id:c.parent_id||null,name:d.name,author_id:d.author_id||'',body:c.body,
       avatar:d.hasAvatar?d.avatar:'',anon:d.anon,bio:d.bio,
       created_at:c.created_at,edited:!!c.edited_at,edited_at:c.edited_at||'',
       mine:!!me&&c.owner===me,replies:[],depth:1
@@ -290,9 +319,11 @@ export async function onRequestGet({request,env}){
     const total=totalRow?totalRow.c:0;
     const rows=(await db.prepare('select id,post_id,parent_id,owner,name,body,avatar,anon,created_at,edited_at from comments where post_id=? order by id desc limit ?').bind(postId,COMMENTS_PER_POST).all()).results.reverse();
     const profiles=await loadProfiles(db,rows.map(c=>c.owner));
+    const accounts=await loadAccountsByOwner(db,rows.map(c=>c.owner));
     const dispMap=new Map();
-    for(const c of rows)dispMap.set(c.id,await displayOf(c,profiles));
-    return json({ok:true,post_id:postId,total,truncated:total>rows.length,comments:buildCommentTree(rows,dispMap,me)});
+    for(const c of rows)dispMap.set(c.id,await displayOf(c,profiles,accounts));
+    const mentions=await loadMentions(db,rows.flatMap(c=>[c.body,dispMap.get(c.id).bio]));
+    return json({ok:true,post_id:postId,total,truncated:total>rows.length,mentions,comments:buildCommentTree(rows,dispMap,me)});
   }
   const posts=(await db.prepare("select id,owner,name,body,avatar,anon,likes,created_at,edited_at,(image is not null and image<>'') as has_image from posts order by id desc limit 100").all()).results;
   const ids=posts.map(p=>p.id);
@@ -303,6 +334,7 @@ export async function onRequestGet({request,env}){
   }
   const liked=me?new Set((await db.prepare('select post_id from likes where owner=?').bind(me).all()).results.map(r=>r.post_id)):new Set();
   const profiles=await loadProfiles(db,posts.map(p=>p.owner));
+  const accounts=await loadAccountsByOwner(db,posts.map(p=>p.owner));
   let meAnon=null;
   let meProfile=null;
   if(account&&me){
@@ -311,10 +343,11 @@ export async function onRequestGet({request,env}){
   }
   const out=[];
   for(const p of posts){
-    const d=await displayOf(p,profiles);
+    const d=await displayOf(p,profiles,accounts);
     out.push({
       id:p.id,
       name:d.name,
+      author_id:d.author_id||'',
       body:p.body||'',
       image:'',
       image_url:p.has_image?'/api/posts?image='+p.id:'',
@@ -331,7 +364,8 @@ export async function onRequestGet({request,env}){
       comments:[]
     });
   }
-  return json({admin,me_admin:!!(account&&account.is_admin),me_anon:meAnon,me_profile:meProfile,me_account:account?account.login_id:null,posts:out});
+  const mentions=await loadMentions(db,out.flatMap(p=>[p.body,p.bio]));
+  return json({admin,me_admin:!!(account&&account.is_admin),me_anon:meAnon,me_profile:meProfile,me_account:account?account.login_id:null,me_account_display:account?(account.display_id||account.login_id):null,mentions,posts:out});
 }
 
 export async function onRequestPost({request,env}){
@@ -410,7 +444,8 @@ export async function onRequestPost({request,env}){
       if(t){const th=await hash(t);await db0.prepare('delete from account_sessions where token_hash=?').bind(th).run();}
       return json({ok:true});
     }
-    const loginId=String(d.login_id||'').trim().toLowerCase();
+    const rawLoginId=String(d.login_id||'').trim();
+    const loginId=rawLoginId.toLowerCase();
     const password=String(d.password||'');
     if(!/^[a-z0-9_]{3,20}$/.test(loginId))return json({error:'login_id',message:'ログインIDは英数字と_で3〜20字です'},400);
     if(password.length<8||password.length>128)return json({error:'password',message:'パスワードは8字以上です'},400);
@@ -435,14 +470,14 @@ export async function onRequestPost({request,env}){
       const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
       const ph=await pwHash(password,salt,PBKDF2_ITERATIONS);
       try{
-        await db0.prepare('insert into accounts (login_id,owner,pw_salt,pw_hash,iterations,created_at) values (?,?,?,?,?,?)').bind(loginId,owner0,salt,ph,PBKDF2_ITERATIONS,jst()).run();
+        await db0.prepare('insert into accounts (login_id,display_id,owner,pw_salt,pw_hash,iterations,created_at) values (?,?,?,?,?,?,?)').bind(loginId,rawLoginId,owner0,salt,ph,PBKDF2_ITERATIONS,jst()).run();
       }catch(e){
         return json({error:'exists',message:'そのログインIDはすでに使われています。別のIDにしてください'},409);
       }
       if(!regAdmin)await db0.prepare('insert into rate_events (bucket,at) values (?,?)').bind('register_day:ip:'+ipHash0,Date.now()).run();
       const token=await createAccountSession(db0,loginId);
       await addLog(db0,'account_register',null,null,owner0,loginId,0,'','アカウント登録',0);
-      return json({ok:true,login_id:loginId,token,is_admin:false});
+      return json({ok:true,login_id:loginId,display_id:rawLoginId,token,is_admin:false});
     }
     const now0=Date.now();
     const failBuckets=['loginfail:ip:'+ipHash0,'loginfail:id:'+loginId];
@@ -451,7 +486,7 @@ export async function onRequestPost({request,env}){
       const row=await db0.prepare('select count(*) as c from rate_events where bucket=? and at>?').bind(failBuckets[i],now0-15*60*1000).first();
       if(row&&row.c>=failLimits[i])return json({error:'locked',message:'ログイン失敗が続いたため一時的にロックされています。15分ほど待ってください'},429);
     }
-    const acc=await db0.prepare('select login_id,owner,pw_salt,pw_hash,iterations,is_admin from accounts where login_id=?').bind(loginId).first();
+    const acc=await db0.prepare('select login_id,display_id,owner,pw_salt,pw_hash,iterations,is_admin from accounts where login_id=?').bind(loginId).first();
     const ph=await pwHash(password,acc?acc.pw_salt:'00000000000000000000000000000000',acc?acc.iterations:PBKDF2_ITERATIONS);
     if(!acc||!safeEq(ph,acc.pw_hash)){
       await db0.batch(failBuckets.map(b=>db0.prepare('insert into rate_events (bucket,at) values (?,?)').bind(b,now0)));
@@ -461,7 +496,7 @@ export async function onRequestPost({request,env}){
     }
     await db0.batch(failBuckets.map(b=>db0.prepare('delete from rate_events where bucket=?').bind(b)));
     const token=await createAccountSession(db0,loginId);
-    return json({ok:true,login_id:loginId,token,is_admin:!!acc.is_admin});
+    return json({ok:true,login_id:loginId,display_id:acc.display_id||loginId,token,is_admin:!!acc.is_admin});
   }
   const k=String(d.key||'');
   if(k.length<16)return json({error:'key'},400);
