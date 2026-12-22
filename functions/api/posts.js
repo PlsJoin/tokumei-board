@@ -410,6 +410,11 @@ export async function onRequestPost({request,env}){
       const key0=String(d.key||'');
       if(key0.length<16)return json({error:'key'},400);
       const owner0=await hash(key0);
+      const regAdmin=(await isAdminBody(d,env))||(await isAdmin(request,env));
+      if(!regAdmin){
+        const dayRow=await db0.prepare('select count(*) as c from rate_events where bucket=? and at>?').bind('register_day:ip:'+ipHash0,Date.now()-24*3600*1000).first();
+        if(dayRow&&dayRow.c>=3)return json({error:'register_limit',message:'登録の上限に達しています。時間をおいてください（同じ回線からは1日3件までです）'},429);
+      }
       const hit=await checkRate(db0,[
         {bucket:'register:ip:'+ipHash0,limit:5,windowMs:3600*1000,label:'アカウント登録'},
         {bucket:'register:owner:'+owner0,limit:3,windowMs:3600*1000,label:'アカウント登録'}
@@ -426,6 +431,7 @@ export async function onRequestPost({request,env}){
       }catch(e){
         return json({error:'exists',message:'そのログインIDはすでに使われています'},409);
       }
+      if(!regAdmin)await db0.prepare('insert into rate_events (bucket,at) values (?,?)').bind('register_day:ip:'+ipHash0,Date.now()).run();
       const token=await createAccountSession(db0,loginId);
       await addLog(db0,'account_register',null,null,owner0,loginId,0,'','アカウント登録',0);
       return json({ok:true,login_id:loginId,token});

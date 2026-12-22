@@ -14,7 +14,11 @@ main{width:100%;max-width:680px;margin:0 auto;min-height:100svh;border-left:1px 
 header{display:flex;align-items:center;height:56px;padding:0 16px;border-bottom:1px solid var(--rule)}
 header a{color:var(--ink);text-decoration:none;font-size:18px;font-weight:700}
 .wrap{padding:28px 20px 40px;max-width:440px;margin:0 auto}
-h1{font-size:22px;margin:0 0 8px}
+h1{font-size:30px;margin:0 0 8px;letter-spacing:.02em}
+.band{height:8px;background:var(--ink)}
+.badge{display:inline-block;font-size:12px;font-weight:700;color:var(--paper);background:var(--ink);border-radius:999px;padding:3px 12px;margin-bottom:12px}
+.btn{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+
 .hint{font-size:13px;color:var(--sub);margin:0 0 20px;line-height:1.7}
 form{display:flex;flex-direction:column;gap:16px}
 label{font-size:13px;color:var(--sub);display:block;margin-bottom:6px}
@@ -45,11 +49,13 @@ input:disabled{opacity:.55}
 </head>
 <body>
 <main>
+<div class="band" aria-hidden="true"></div>
 <header><a href="index.html">匿名掲示板</a></header>
 <div class="wrap">
 <div id="registerMain">
+<span class="badge">はじめての方</span>
 <h1>新規登録</h1>
-<p class="hint">新規登録すると、今のプロフィール・投稿・コメントがアカウントに紐付きます。別の端末でも同じ垢として使えます。ログインは任意で、しなくても匿名で投稿できます。</p>
+<p class="hint">アカウントを新しく作る人の画面です。登録すると、今のプロフィール・投稿・コメントがアカウントに紐付きます。別の端末でも同じ垢として使えます。ログインは任意で、しなくても匿名で投稿できます。</p>
 <div class="logged-in" id="loggedInBox" hidden></div>
 <form id="registerForm" novalidate>
 <div class="form-error" id="error" role="alert" hidden></div>
@@ -69,6 +75,7 @@ input:disabled{opacity:.55}
 <p class="field-note">登録時の打ち間違いを防ぐため、同じパスワードをもう一度入力してください。</p>
 </div>
 <button type="submit" class="btn" id="submitBtn">登録する</button>
+<p class="field-note">同じ回線からの新規登録は1日3件までです。</p>
 </form>
 <div class="alt">
 <p>すでにアカウントを持っている場合</p>
@@ -130,7 +137,7 @@ $('#registerForm').addEventListener('submit',async e=>{
   busy=true;
   setDisabled(true);
   try{
-    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'account_register',login_id:id,password:pw,key:ownerKey()})});
+    const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'account_register',login_id:id,password:pw,key:ownerKey(),admin_token:localStorage.getItem('adminToken')||''})});
     const data=await r.json().catch(()=>({}));
     if(r.ok&&data.token){
       localStorage.setItem('accountToken',data.token);
