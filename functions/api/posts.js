@@ -552,6 +552,7 @@ export async function onRequestPost({request,env}){
       return json({error:'forbidden',message:'ログインIDかパスワードが違います'},403);
     }
     await db0.batch(failBuckets.map(b=>db0.prepare('delete from rate_events where bucket=?').bind(b)));
+    if(!acc.is_admin&&rawIp0!=='unknown')try{await db0.prepare('insert or ignore into register_ips (ip_hash,login_id,created_at) values (?,?,?)').bind(ipHash0,loginId,jst()).run()}catch(e){}
     const token=await createAccountSession(db0,loginId);
     return json({ok:true,login_id:loginId,display_id:acc.display_id||loginId,token,is_admin:!!acc.is_admin});
   }
