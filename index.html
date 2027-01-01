@@ -261,7 +261,7 @@ body.log-open main,body.log-open .sidebar,body.log-open .overlay{visibility:hidd
 .log-item:last-child{border-bottom:none}
 .log-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .log-badge{font-size:13px;font-weight:700;padding:3px 9px;border-radius:4px;border:1px solid var(--rule);color:var(--ink);background:var(--bar);white-space:nowrap}
-.t-delete .log-badge,.t-delcomment .log-badge,.t-admin .log-badge{color:var(--shu)}
+.t-delete .log-badge,.t-delcomment .log-badge,.t-admin .log-badge,.t-account_delete .log-badge{color:var(--shu)}
 .log-name{font-size:16px;font-weight:700;overflow-wrap:anywhere}
 .log-anon{font-size:12px;color:var(--sub);border:1px solid var(--rule);border-radius:4px;padding:2px 7px;white-space:nowrap}
 .log-time{margin-left:auto;font-size:13px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -440,6 +440,7 @@ body.notif-open main,body.notif-open .sidebar,body.notif-open .overlay{visibilit
 <button type="button" class="log-tab" data-types="comment">コメント</button>
 <button type="button" class="log-tab" data-types="reply">返信</button>
 <button type="button" class="log-tab" data-types="admin_delete_post,admin_delete_comment">管理者操作</button>
+<button type="button" class="log-tab" data-types="account_register,account_delete,account_login_fail">アカウント</button>
 </div>
 <div class="log-dates"><label class="log-date-field"><span>開始日</span><input id="logFrom" type="date"></label><span class="sep">〜</span><label class="log-date-field"><span>終了日</span><input id="logTo" type="date"></label><button type="button" class="log-reset" id="logReset">条件を消す</button></div>
 </div>

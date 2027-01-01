@@ -533,7 +533,7 @@ export async function onRequestPost({request,env}){
         return json({error:'exists',message:'そのログインIDはすでに使われています。別のIDにしてください'},409);
       }
       const token=await createAccountSession(db0,loginId);
-      await addLog(db0,'account_register',null,null,owner0,loginId,0,'','アカウント登録',0);
+      await addLog(db0,'account_register',null,null,owner0,loginId,0,'@'+rawLoginId,'アカウント登録'+(regAdmin?'（管理者）':''),0);
       return json({ok:true,login_id:loginId,display_id:rawLoginId,token,is_admin:false});
     }
     const now0=Date.now();
@@ -617,7 +617,7 @@ export async function onRequestPost({request,env}){
     }
     await db.batch(stmts);
     await db.prepare('update accounts set owner=? where login_id=?').bind(newOwner,account.login_id).run();
-    await addLog(db,'account_delete',null,null,source,prof?prof.name:realName,prof?prof.anon:anon,'','引き継ぎに伴う旧垢削除 投稿'+(pc?pc.c:0)+'件 コメント'+(cc?cc.c:0)+'件 いいね'+(lc?lc.c:0)+'件 プロフィール'+(prof?'あり':'なし')+'（ログイン中アカウントへ付け替え）',0);
+    await addLog(db,'account_delete',null,null,source,prof?prof.name:realName,prof?prof.anon:anon,'@'+(account.display_id||account.login_id),'引き継ぎに伴う旧垢削除 投稿'+(pc?pc.c:0)+'件 コメント'+(cc?cc.c:0)+'件 いいね'+(lc?lc.c:0)+'件 プロフィール'+(prof?'あり':'なし')+'（@'+(account.display_id||account.login_id)+'へ付け替え）',0);
     return json({ok:true,new_key:newKey});
   }
 
