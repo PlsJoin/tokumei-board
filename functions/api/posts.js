@@ -86,6 +86,8 @@ async function ensure(db){
   await db.prepare("create table if not exists logs (id integer primary key autoincrement, type text, post_id integer, comment_id integer, owner text, name text, anon integer default 0, body text, detail text, actor_admin integer default 0, created_at text)").run();
   for(const c of ["type text","post_id integer","comment_id integer","owner text","name text","anon integer default 0","body text","detail text","actor_admin integer default 0","created_at text"]){try{await db.prepare("alter table logs add column "+c).run()}catch(e){}}
   await db.prepare("create table if not exists rate_events (bucket text not null, at integer not null)").run();
+  await db.prepare("create table if not exists register_ips (ip_hash text primary key, login_id text, created_at text)").run();
+  try{await db.prepare("insert or ignore into register_ips (ip_hash,login_id,created_at) select substr(bucket,17),'',datetime(at/1000,'unixepoch','+9 hours') from rate_events where bucket like 'register_day:ip:%'").run()}catch(e){}
   await db.prepare("create table if not exists accounts (login_id text primary key, owner text not null, pw_salt text not null, pw_hash text not null, iterations integer not null, created_at text, is_admin integer default 0)").run();
   try{await db.prepare("alter table accounts add column is_admin integer default 0").run()}catch(e){}
   try{await db.prepare("alter table accounts add column display_id text").run()}catch(e){}
@@ -501,9 +503,10 @@ export async function onRequestPost({request,env}){
       if(key0.length<16)return json({error:'key'},400);
       const owner0=await hash(key0);
       const regAdmin=(await isAdminBody(d,env))||(await isAdmin(request,env));
-      if(!regAdmin){
-        const dayRow=await db0.prepare('select count(*) as c from rate_events where bucket=? and at>?').bind('register_day:ip:'+ipHash0,Date.now()-24*3600*1000).first();
-        if(dayRow&&dayRow.c>=1)return json({error:'register_limit',message:'登録の上限に達しています。時間をおいてください（同じ回線からは1日1件までです）'},429);
+      const regIpLimited=!regAdmin&&rawIp0!=='unknown';
+      if(regIpLimited){
+        const ipRow=await db0.prepare('select ip_hash from register_ips where ip_hash=?').bind(ipHash0).first();
+        if(ipRow)return json({error:'register_limit',message:'この回線からはすでにアカウントが登録されています（同じ回線からは1件までです）'},429);
       }
       const hit=await checkRate(db0,[
         {bucket:'register:ip:'+ipHash0,limit:5,windowMs:3600*1000,label:'アカウント登録'},
@@ -516,12 +519,19 @@ export async function onRequestPost({request,env}){
       if(bound)return json({error:'bound',message:'この垢はすでにアカウントに紐付いています'},409);
       const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
       const ph=await pwHash(password,salt,PBKDF2_ITERATIONS);
+      if(regIpLimited){
+        try{
+          await db0.prepare('insert into register_ips (ip_hash,login_id,created_at) values (?,?,?)').bind(ipHash0,loginId,jst()).run();
+        }catch(e){
+          return json({error:'register_limit',message:'この回線からはすでにアカウントが登録されています（同じ回線からは1件までです）'},429);
+        }
+      }
       try{
         await db0.prepare('insert into accounts (login_id,display_id,owner,pw_salt,pw_hash,iterations,created_at) values (?,?,?,?,?,?,?)').bind(loginId,rawLoginId,owner0,salt,ph,PBKDF2_ITERATIONS,jst()).run();
       }catch(e){
+        if(regIpLimited)try{await db0.prepare('delete from register_ips where ip_hash=? and login_id=?').bind(ipHash0,loginId).run()}catch(e2){}
         return json({error:'exists',message:'そのログインIDはすでに使われています。別のIDにしてください'},409);
       }
-      if(!regAdmin)await db0.prepare('insert into rate_events (bucket,at) values (?,?)').bind('register_day:ip:'+ipHash0,Date.now()).run();
       const token=await createAccountSession(db0,loginId);
       await addLog(db0,'account_register',null,null,owner0,loginId,0,'','アカウント登録',0);
       return json({ok:true,login_id:loginId,display_id:rawLoginId,token,is_admin:false});

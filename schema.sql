@@ -74,6 +74,12 @@ create table if not exists accounts (
   display_id text
 );
 
+create table if not exists register_ips (
+  ip_hash text primary key,
+  login_id text,
+  created_at text
+);
+
 create table if not exists account_sessions (
   token_hash text primary key,
   login_id text not null,
